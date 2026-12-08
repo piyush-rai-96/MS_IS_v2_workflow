@@ -38,7 +38,8 @@ function MsLoader() {
 
 /* MarkSmart home: the alert arrives below the greeting, the same way it does on the InventorySmart home */
 function MsHome() {
-  const { A } = useApp();
+  const { setAgent } = useApp();
+  const A = { msOpenChat: () => setAgent('ms') };
   const { ap, base, upd, cnt } = useStats();
   const names = (f) => { const l = ap.filter(f).map((p) => p.n1.split(' ')[0]); return l.length > 3 ? l.slice(0, 3).join(', ') + ` and ${l.length - 3} more` : l.join(', '); };
   const gain = (f) => { const l = ap.filter(f); return l.length ? l.reduce((a, p) => a + (p.to - p.from), 0) / l.length : 0; };

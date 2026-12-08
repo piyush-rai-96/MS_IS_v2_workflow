@@ -13,6 +13,7 @@ import { MsAlert, MsDecision } from './views/MarkSmart.jsx';
 import MsApp from './views/MsApp.jsx';
 import XApp from './views/Excess.jsx';
 import DemoGuide, { DemoPill } from './components/DemoGuide.jsx';
+import AgentChat from './components/AgentChat.jsx';
 
 const ic = (d) => <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>;
 const routes = [
@@ -133,7 +134,7 @@ function Celebrate() {
 }
 
 export default function App() {
-  const { S, A, toast, xf, setXf } = useApp();
+  const { S, A, toast, xf, setXf, agent, setAgent } = useApp();
   const [open, setOpen] = useState(false);
   const [lpW, setLpW] = useState(470);
   const [drag, setDrag] = useState(false);
@@ -141,11 +142,11 @@ export default function App() {
   const ms = S.step === 6 || S.step === 7, v = Y(S.step);
   return (
     <>
-      <Sidebar isOpen={open} setIsOpen={setOpen} handleClose={() => setOpen((p) => !p)} routes={routes} actionRoutes={[]} parentActive="home" childActive="" handleParentRouteChange={() => { setXf(null); A.go(1); }} handleChildRouteChange={() => {}} />
-      <Header title={ms || (xf && xf.app === 'ms') ? 'MarkSmart' : 'InventorySMART'} userName="Chris" showNotificationIcon notificationIndicator={S.step <= 2} showHelpIcon showMessageIcon showChatBotIcon avatarType="withoutPicture" avatarProps={{ label: 'Chris' }}
-        dropMenuOptions={[{ label: 'Profile', onClick: () => {} }, { label: 'Logout', onClick: () => {} }]} handleLogoClick={() => { setXf(null); A.go(1); }} handleNotificationClick={() => A.go(2)} handleChatBotClick={() => A.go(1)} />
+      <Sidebar isOpen={open} setIsOpen={setOpen} handleClose={() => setOpen((p) => !p)} routes={routes} actionRoutes={[]} parentActive="home" childActive="" handleParentRouteChange={() => { setXf(null); setAgent(null); A.go(1); }} handleChildRouteChange={() => {}} />
+      <Header title={ms || agent === 'ms' || (xf && xf.app === 'ms') ? 'MarkSmart' : 'InventorySMART'} userName="Chris" showNotificationIcon notificationIndicator={S.step <= 2} showHelpIcon showMessageIcon showChatBotIcon avatarType="withoutPicture" avatarProps={{ label: 'Chris' }}
+        dropMenuOptions={[{ label: 'Profile', onClick: () => {} }, { label: 'Logout', onClick: () => {} }]} handleLogoClick={() => { setXf(null); setAgent(null); A.go(1); }} handleNotificationClick={() => A.go(2)} handleChatBotClick={() => A.go(1)} />
       <div className="stage">
-        {xf ? <XApp /> : <>
+        {agent ? <AgentChat key={agent} kind={agent} onBack={() => setAgent(null)} /> : xf ? <XApp /> : <>
         <FlowBar />
         <div className={`frame${ms ? ' ms-theme' : ''}`}>
           {!ms && S.step > 1 && (
@@ -171,7 +172,7 @@ export default function App() {
       <Manifest />
       <Celebrate />
       <AppSwitch />
-      {!xf && <DemoGuide />}
+      {!xf && !agent && <DemoGuide />}
     </>
   );
 }

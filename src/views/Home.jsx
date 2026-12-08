@@ -4,20 +4,21 @@ import { anyReleased, committedNet, unreleasedGroups, COL1, COL2, COL3, PLANS, J
 import { Btn, EASE, Icon, Num, P, Pill } from '../components/ui.jsx';
 import { Composer } from '../components/Chat.jsx';
 import { XAlertCard } from './Excess.jsx';
+import AlertShell from '../components/AlertShell.jsx';
 
 const up = (d = 0) => ({ initial: { opacity: 0, y: 18 }, animate: { opacity: 1, y: 0 }, transition: { duration: 0.6, ease: EASE, delay: d } });
 
 function L1Card() {
-  const { S, D, A } = useApp();
+  const { S, D, A, setAgent } = useApp();
   const hi = S.hi || 1, life = hi >= 4;
-  const status = hi >= 8 ? ['MarkSmart revised · replenishing at full price', 'p-grn'] : hi >= 5 ? ['Sent to MarkSmart · awaiting revision', 'p-blu'] : hi >= 4 ? [(S.ids.length || 7) + ' plans approved · stock moving', 'p-blu'] : ['9 plans ready · 1 style keeps standard allocation', 'p-grn'];
+  const status = hi >= 8 ? ['MarkSmart revised · replenishing at full price', 'ok'] : hi >= 5 ? ['Sent to MarkSmart · awaiting revision', 'blue'] : hi >= 4 ? [(S.ids.length || 7) + ' plans approved · stock moving', 'blue'] : ['First MD in 13 days', 'warn'];
   const rem = unreleasedGroups(S), partial = anyReleased(S) && rem.length > 0;
-  if (partial) { status[0] = `Partially Released (+$${committedNet(S).toFixed(1)}K committed · ${rem.map((g) => `+$${g.val.toFixed(1)}K ${g.t === 's2s' ? 'S2S' : g.name} pending`).join(' · ')})`; status[1] = 'p-amb'; }
+  if (partial) { status[0] = `Partially Released (+$${committedNet(S).toFixed(1)}K committed · ${rem.map((g) => `+$${g.val.toFixed(1)}K ${g.t === 's2s' ? 'S2S' : g.name} pending`).join(' · ')})`; status[1] = 'warn'; }
   const lstep = hi >= 8 ? 8 : hi >= 5 ? 5 : 4;
   const npass = PLANS.filter((p) => !p.warn).length;
   const pn = sum(PLANS, D.pnet), sn = s2sNet();
   const sa = sum(PLANS, (p) => J[p.id].s2.length), sc = PLANS.filter((p) => J[p.id].s2.length).length, tc = s2sRows().length;
-  const open = () => { if (!life) A.openEntry('all'); };
+  
 
   if (S.dis) return (
     <motion.div className="card hl l1" layout initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }}>
@@ -27,46 +28,25 @@ function L1Card() {
     </motion.div>
   );
 
-  const Row = ({ onGo, col, t, sub, v }) => (
-    <button className="l1row" onClick={(e) => { e.stopPropagation(); onGo(); }}>
-      <i className="d" style={{ background: col }} />
-      <span><b>{t}</b><small>{sub}</small></span><em>{v} →</em>
-    </button>
-  );
   return (
-    <motion.div className="card hl l1 l1clean" data-card="l1" tabIndex={life ? undefined : 0} onClick={open}
-      onKeyDown={(e) => { if (e.key === 'Enter' && !life) { e.preventDefault(); A.openEntry('all'); } }}
-      layout initial={{ opacity: 0, y: 28, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ duration: 0.7, ease: EASE, delay: 0.55 }}
-      whileHover={life ? undefined : { y: -3 }}>
-      <div className="l1h">
-        <span className="l1eye">01 · MARKDOWN PREVENTION</span>
-        {life ? <Pill c={status[1]} style={{ marginLeft: 'auto' }}>{status[0]}</Pill> : <Pill c="p-amb" style={{ marginLeft: 'auto' }}>First MD in 13 days</Pill>}
-      </div>
-      <div>
-        <h3 className="l1t">Protect Full-Price Selling</h3>
-        <p className="l1sum"><b>12 style-colors</b> have upcoming markdowns (next 4–6 weeks). <b>9</b> are part of today’s Auto Allocation run, where Iris recommends MD-aware plans (3 outside AA scope / no stock to move).</p>
-      </div>
-      <div className="l1metric">
-        <div className="hero"><Num value={38.4} format={(v) => '+$' + v.toFixed(1) + 'K'} duration={1.3} /></div>
-        <span className="l1m">projected net benefit</span>
-        <Pill c="p-grn" style={{ marginLeft: 'auto' }}>ST% 54% → 61% (+7 pts)</Pill>
-      </div>
-      <div className="l1rows">
-        <Row onGo={() => (life ? A.doorAa('noext') : A.openEntry('noExt'))} col={COL1} t="MD-Aware Plans · No Store Extension" v="+$11.4K" sub="4 style-colors rebalanced strictly within existing eligible stores · 2,190 units · 1 capacity warning" />
-        <Row onGo={() => (life ? A.doorAa('ext') : A.openEntry('withExt'))} col={COL2} t="MD-Aware Plans · With Store Extension" v="+$22.0K" sub="5 style-colors including 6 newly eligible stores matched on similar style-color ROS · 2,310 units · 1 capacity warning · Choose with or without extension in review" />
-        <Row onGo={() => (life ? A.door('s2s') : A.openEntry('s2s'))} col={COL3} t="S2S Transfers Recommended" v="+$5.0K" sub="10 transfers across 4 style-colors moving trapped store stock to full-price stores · 360 units · Separate transfer approval" />
-      </div>
-      <div className="l1foot">
-        {life ? <>{partial && <Btn onClick={(e) => { e.stopPropagation(); A.reviewRemaining(); }}>Review remaining →</Btn>}<Btn kind={partial ? 'secondary' : 'primary'} onClick={(e) => { e.stopPropagation(); A.go(lstep); }}>View progress</Btn></> : <Btn onClick={(e) => { e.stopPropagation(); A.openEntry('all'); }}>Review &amp; Decide →</Btn>}
-        {!life && <div className="l1links" onClick={(e) => e.stopPropagation()} style={{ marginLeft: 'auto' }}><button onClick={A.snooze}>Snooze</button><span style={{ margin: 0 }}>·</span><button onClick={A.dismiss}>Dismiss</button></div>}
-      </div>
+    <div className="as-wrap" data-card="l1">
+      <AlertShell cls="mp" num="01" tag="Markdown Prevention" tagIcon={P.tag} status={life ? status[0] : 'First MD in 13 days'} statusCls={life ? status[1] : 'warn'}
+        title="Protect Full-Price Selling" sub="Markdowns land soon. Act now."
+        lead="<b>12 style-colors</b> go on markdown in 4–6 weeks"
+        metrics={[['Projected net benefit', '+$38.4K', 'good'], ['Sell-through', '54% → 61%'], ['Plans ready', '9']]}
+        callout="<b>3 style-colors</b> have no stock to move"
+        footer="Iris · Prepared 12 min ago"
+        links={!life && <span className="as-links"><button onClick={A.snooze}>Snooze</button><span>·</span><button onClick={A.dismiss}>Dismiss</button></span>}
+        cta={life ? (partial ? 'Review remaining plans' : 'Follow the release') : 'Unlock +$38.4K Net Benefit'}
+        onCta={() => (life ? (partial ? A.reviewRemaining() : A.go(lstep)) : setAgent('iris'))}
+        extra={life && partial ? <button className="as-sec" onClick={() => A.go(lstep)}>View progress</button> : null} />
       {S.disOpen && (
-        <motion.div className="mini" style={{ margin: 0 }} initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} onClick={(e) => e.stopPropagation()}>
+        <motion.div className="mini" style={{ margin: '10px 4px 0' }} initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }}>
           <span style={{ fontSize: 12.5, color: 'var(--muted)', alignSelf: 'center' }}>Reason</span>
           {['Not relevant', 'Already handled', 'Plans look wrong'].map((r) => <button key={r} onClick={() => A.disR(r)}>{r}</button>)}
         </motion.div>)}
-      {S.snz && <div style={{ fontSize: 12.5, color: 'var(--amb-fg)' }}>Snoozed until tomorrow's Auto Allocation run.</div>}
-    </motion.div>
+      {S.snz && <div style={{ fontSize: 12.5, color: 'var(--amb-fg)', margin: '8px 4px 0' }}>Snoozed until tomorrow's Auto Allocation run.</div>}
+    </div>
   );
 }
 
@@ -87,7 +67,7 @@ export default function Home() {
       <motion.div style={{ width: 'min(740px,100%)', marginTop: 22 }} {...up(0.35)}><Composer big /></motion.div>
       <motion.div className="sect" {...up(0.45)}>
         <div className="sechead"><span className="l">A DAY IN YOUR ALLOCATION · IRIS HAS PREPARED</span><span className="num" style={{ fontSize: 12.5 }}>2 active</span><span className="rule" /><span className="hide">Hide</span></div>
-        <div className="cards" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(300px,520px))', alignItems: 'start' }}><L1Card /><XAlertCard /></div>
+        <div className="cards" style={{ gridTemplateColumns: 'minmax(300px,370px) minmax(300px,520px)', alignItems: 'start' }}><L1Card /><XAlertCard /></div>
       </motion.div>
     </div>
   );

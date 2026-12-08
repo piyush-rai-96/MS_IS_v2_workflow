@@ -97,6 +97,7 @@ export function AppProvider({ children }) {
   const [appSwitch, setAppSwitch] = useState(null);
   const [demo, setDemo] = useState({ on: true, open: false });
   const [xf, setXf] = useState(null);
+  const [agent, setAgent] = useState(null);
   const ref = useRef(S); ref.current = S;
   const D = useMemo(() => derive(S), [S]);
 
@@ -174,17 +175,20 @@ export function AppProvider({ children }) {
       msAffected: (v) => upd((n) => { n.affOpen = v; }),
       msStrat: (id, c) => upd((n) => { n.strat[id] = c; }),
       msStratAll: (c) => upd((n) => { Object.keys(n.oa || {}).forEach((id) => { if (n.oa[id] === true) n.strat[id] = c; }); }),
-      msPublish: () => {
+      msPublish: (o) => {
         upd((n) => {
           const ap = derive(n).approvedPlans().filter((p) => n.oa && n.oa[p.id] === true);
           const items = ap.map((p) => { const choice = n.strat[p.id] || 'new', idx = PLANS.findIndex((x) => x.id === p.id) + 1; return { id: p.id, name: p.n1 + ' · ' + p.n2, choice, oldId: 'MS-' + (2000 + idx), newId: choice === 'new' ? 'MS-' + (3000 + idx) : choice === 'update' ? 'MS-' + (2000 + idx) : null, orig: p.orig, rev: p.rev }; });
           items.forEach((x) => { if (x.choice === 'keep') n.oa[x.id] = false; });
           n.pub = { at: '30 Nov, 4:12 PM', items }; n.affOpen = false;
         });
-        setCelebrate({ id: uid++, n: 0, publish: true }); setTimeout(() => setCelebrate(null), 1700);
+        if (!(o && o.quiet)) { setCelebrate({ id: uid++, n: 0, publish: true }); setTimeout(() => setCelebrate(null), 1700); }
       },
+      /* unified agent chat: execute what the user confirmed, using the same state the guided flow uses */
+      agentCommit: (combo) => { if (ref.current.approved) return; upd((n) => { applyCart(n, 'combo:' + combo); doGo(n, 4); }); },
+      agentMsRun: (ids) => upd((n) => { n.msSel = {}; ids.forEach((id) => { n.msSel[id] = true; }); n.sent = ids; n.oa = {}; ids.forEach((id) => { n.oa[id] = true; }); n.affOpen = false; n.pub = null; doGo(n, 7); n.msView = 'chat'; n.msCanvas = false; }),
       msAsk: (q) => upd((n) => { if (n.msView === 'home') { n.msView = 'chat'; n.msLoaded = true; } n.msx.push({ id: uid++, q: q.replace(/</g, '&lt;'), a: MSA[q] || 'In this prototype I answer the suggested prompts. Pick one from the list.' }); }),
-      replay: () => { setS(fresh()); setCelebrate(null); setXf(null); },
+      replay: () => { setS(fresh()); setCelebrate(null); setXf(null); setAgent(null); },
       approve: () => act.release(),
       approvePassing: () => { upd((n) => { NOEXT.forEach((id) => { n.cart.noExt[id] = id !== 'alpine'; }); WITHEXT.forEach((id) => { n.cart.withExt[id] = id !== 'atlas'; }); }); act.release(); },
       reject: () => upd((n) => { NOEXT.forEach((id) => { n.cart.noExt[id] = false; }); WITHEXT.forEach((id) => { n.cart.withExt[id] = false; }); }),
@@ -321,6 +325,6 @@ export function AppProvider({ children }) {
     return () => clearTimeout(id);
   }, [S.step, S.snd, upd]);
 
-  const value = useMemo(() => ({ S, D, A, toast, celebrate, appSwitch, demo, setDemo, xf, setXf, setAppSwitch, nameOf, byId, fmt }), [S, D, A, toast, celebrate, appSwitch, demo, xf]);
+  const value = useMemo(() => ({ S, D, A, toast, celebrate, appSwitch, demo, setDemo, xf, setXf, agent, setAgent, setAppSwitch, nameOf, byId, fmt }), [S, D, A, toast, celebrate, appSwitch, demo, xf, agent]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

@@ -42,7 +42,7 @@ function progress(S, D) {
 function cueFor(S, D) {
   const R = D.relState(), sd = D.sndStage();
   if (S.step === 1) {
-    if ((S.hi || 1) < 4) return { label: 'Click Review & Decide to open the alert', find: () => document.querySelector('.card.l1 .l1foot button') };
+    if ((S.hi || 1) < 4) return { label: 'Click “Unlock +$38.4K Net Benefit” to open the alert', find: () => document.querySelector('.as-card.mp .as-cta') };
     return { label: 'Follow the progress of what you finalized', find: () => btn('Review remaining') || btn('View progress') };
   }
   if (S.step === 2) {
