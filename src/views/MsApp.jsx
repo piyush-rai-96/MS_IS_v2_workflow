@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useApp } from '../store.jsx';
-import { DEC, PLANS, RSN, f1, sum } from '../data.js';
+import { DEC, PLANS, RSN, SPEC_MAX, f1, sum } from '../data.js';
 import { Bar, Btn, Check, DateChip, EASE, Icon, Num, P, Panel, Pill, Scroll, Th, Tr, UserMsg } from '../components/ui.jsx';
 import { RichAnswer, downloadStoreLevel } from '../components/AnswerCards.jsx';
+import AlertShell from '../components/AlertShell.jsx';
 import { MSA } from '../report.js';
 void MSA;
 
@@ -38,16 +39,12 @@ function MsLoader() {
 
 /* MarkSmart home: the alert arrives below the greeting, the same way it does on the InventorySmart home */
 function MsHome() {
-  const { setAgent } = useApp();
+  const { S, setAgent } = useApp();
   const A = { msOpenChat: () => setAgent('ms') };
-  const { ap, base, upd, cnt } = useStats();
-  const names = (f) => { const l = ap.filter(f).map((p) => p.n1.split(' ')[0]); return l.length > 3 ? l.slice(0, 3).join(', ') + ` and ${l.length - 3} more` : l.join(', '); };
-  const gain = (f) => { const l = ap.filter(f); return l.length ? l.reduce((a, p) => a + (p.to - p.from), 0) / l.length : 0; };
-  const rows = [
-    { c: 'var(--primary)', t: 'Delay the markdown', f: (p) => p.dec === 'delay', n: cnt.delay },
-    { c: '#7C3AED', t: 'Reduce the markdown depth', f: (p) => p.dec === 'depth', n: cnt.depth },
-    { c: 'var(--gry)', t: 'Keep as is or cancel', f: (p) => p.dec === 'keep' || p.dec === 'cancel', n: cnt.keep + cnt.cancel },
-  ];
+  const { ap, base, upd } = useStats();
+  const req = S.mdReq || null, reqOnly = !!req && !(S.ids && S.ids.length);
+  const chg = ap.filter((p) => p.dec !== 'keep'), netChg = chg.reduce((x, p) => x + p.net, 0);
+  const first = ap.map((p) => p.md).sort((x, y) => parseInt(x, 10) - parseInt(y, 10))[0];
   return (
     <div className="mshome">
       <div className="home">
@@ -58,30 +55,17 @@ function MsHome() {
         <motion.div style={{ width: 'min(740px,100%)' }} {...up(0.3)}><MsComposer big /></motion.div>
         <motion.div className="sect" {...up(0.4)}>
           <div className="sechead"><span className="l">A DAY IN YOUR MARKDOWN STRATEGY · MARKSMART HAS PREPARED</span><span className="num" style={{ fontSize: 12.5 }}>1 new alert</span><span className="rule" /></div>
-          <div className="cards" style={{ gridTemplateColumns: 'minmax(250px,560px)' }}>
-            <motion.div className="card hl l1 l1clean" tabIndex={0} onClick={A.msOpenChat} onKeyDown={(e) => { if (e.key === 'Enter') A.msOpenChat(); }}
-              initial={{ opacity: 0, y: 28, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ duration: 0.7, ease: EASE, delay: 0.55 }} whileHover={{ y: -3 }}>
-              <div className="l1h"><span className="l1eye">01 · STRATEGY REVIEW</span><span className="newtag">NEW ALERT</span></div>
-              <div>
-                <h3 className="l1t">Updated sell-through from InventorySmart</h3>
-                <p className="l1sum">InventorySmart finalized <b>{ap.length} style-colors</b> and recomputed their average sell-through. MarkSmart checked each one against your strategy rules and has proposals ready for your review.</p>
-              </div>
-              <div className="l1metric">
-                <div className="hero"><Num value={upd} format={(v) => base.toFixed(1) + '% → ' + v.toFixed(1) + '%'} duration={1.3} /></div>
-                <span className="l1m">avg sell-through</span>
-                <Pill c="p-grn" style={{ marginLeft: 'auto' }}>+{(upd - base).toFixed(1)} pts</Pill>
-              </div>
-              <div className="l1rows">
-                {rows.map((r) => (
-                  <button key={r.t} className="l1row" onClick={(e) => { e.stopPropagation(); A.msOpenChat(); }}>
-                    <i className="d" style={{ background: r.c }} /><span><b>{r.t}</b><small>{r.n} style-colors · {names(r.f) || '—'}</small></span><em>{r.n ? '+' + gain(r.f).toFixed(1) + ' pts avg' : '—'}</em><Icon d={P.chev} size={14} sw={2} />
-                  </button>))}
-              </div>
-              <div className="l1foot">
-                <Btn onClick={(e) => { e.stopPropagation(); A.msOpenChat(); }}>Review &amp; Decide →</Btn>
-                <div className="l1links" onClick={(e) => e.stopPropagation()} style={{ marginLeft: 'auto' }}><button>Snooze</button><span style={{ margin: 0 }}>·</span><button>Dismiss</button><span style={{ marginLeft: 12 }}>Nothing is published until the owner approves.</span></div>
-              </div>
-            </motion.div>
+          <div className="cards" style={{ gridTemplateColumns: 'minmax(300px,420px)', alignItems: 'start' }}>
+            <div className="as-wrap">
+              <AlertShell cls="ms" num="01" tag="Strategy Review" tagIcon={P.tag} status={`New alert · first markdown ${first}`} statusCls="blue"
+                title={reqOnly ? 'Markdown date requests from Iris' : 'Updated sell-through from InventorySmart'} sub={`${chg.length} proposal${chg.length === 1 ? '' : 's'} ready for your review.`}
+                lead={reqOnly ? `Iris asks to push <b>${ap.length} markdown dates</b> later where stock can still sell at full price. Sell-through reaches <b>${upd.toFixed(1)}%</b> if all are approved.` : `<b>${ap.length} style-colors</b> finalized in InventorySmart lifted average sell-through to <b>${upd.toFixed(1)}%</b>.${req ? ` <b>${req.ids.length}</b> of the proposals are date extension requests from Iris.` : ''}`}
+                metrics={[['Avg sell-through', `${base.toFixed(1)}% → ${upd.toFixed(1)}%`, 'good'], ['Margin protected', `+$${netChg > 0 && netChg < 1 ? netChg.toFixed(2) : netChg.toFixed(1)}K`], ['Proposals', String(chg.length)], ...(req ? [['From Iris', `${req.ids.length} date requests`]] : [])]}
+                callout={`<b>All ${ap.length} style-colors</b> pass your strategy rules`}
+                footer="MarkSmart · Prepared just now"
+                links={<span className="as-links"><button>Snooze</button><span>·</span><button>Dismiss</button></span>}
+                cta="Review & Decide" onCta={A.msOpenChat} />
+            </div>
           </div>
         </motion.div>
       </div>
@@ -93,7 +77,7 @@ function useStats() {
   const { S, D } = useApp();
   const st = D.stAgg(), ap = st.ap;
   const cnt = { delay: 0, depth: 0, keep: 0, cancel: 0 }; ap.forEach((p) => { cnt[p.dec] += 1; });
-  return { ap, st, base: 54.0, upd: S.final ? S.final.st : 54 + st.lift, cnt, diff: ap.filter((p) => !agrees(p)) };
+  return { ap, st, base: 54.0, upd: S.mdReq && !(S.ids && S.ids.length) ? 54 + (7 * S.mdReq.val) / SPEC_MAX : S.final ? S.final.st : 54 + st.lift, cnt, diff: ap.filter((p) => !agrees(p)) };
 }
 
 /* ================= chat ================= */

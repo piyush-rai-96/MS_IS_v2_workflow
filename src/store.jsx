@@ -64,7 +64,7 @@ const S_WS = (s) => s.wsOpen;
 function doGo(s, n) {
   if (n === 2 && !s.entryInit) { s.entryInit = true; s.entry = 'all'; applyCart(s, 'preset:full'); }
   const D = derive(s);
-  if (n >= 4 && !s.approved) {
+  if (n >= 4 && !s.approved && !s.mdReq) {
     if (!cartSummary(s).any) recommend(s);
     commit(s);
   }
@@ -185,7 +185,8 @@ export function AppProvider({ children }) {
         if (!(o && o.quiet)) { setCelebrate({ id: uid++, n: 0, publish: true }); setTimeout(() => setCelebrate(null), 1700); }
       },
       /* unified agent chat: execute what the user confirmed, using the same state the guided flow uses */
-      agentCommit: (combo) => { if (ref.current.approved) return; upd((n) => { applyCart(n, 'combo:' + combo); doGo(n, 4); n.t = 999; }); },
+      agentCommit: (combo, adj = 0, req = null) => { if (ref.current.approved) return; upd((n) => { applyCart(n, 'combo:' + combo); doGo(n, 4); n.t = 999; if (adj && n.final) n.final.st -= adj; n.mdReq = req; }); },
+      agentMdReq: (req) => upd((n) => { n.mdReq = req; }),
       agentMsRun: (ids) => upd((n) => { n.msSel = {}; ids.forEach((id) => { n.msSel[id] = true; }); n.sent = ids; n.oa = {}; ids.forEach((id) => { n.oa[id] = true; }); n.affOpen = false; n.pub = null; doGo(n, 7); n.msView = 'chat'; n.msCanvas = false; }),
       msAsk: (q) => upd((n) => { if (n.msView === 'home') { n.msView = 'chat'; n.msLoaded = true; } n.msx.push({ id: uid++, q: q.replace(/</g, '&lt;'), a: MSA[q] || 'In this prototype I answer the suggested prompts. Pick one from the list.' }); }),
       replay: () => { setS(fresh()); setCelebrate(null); setXf(null); setAgent(null); },

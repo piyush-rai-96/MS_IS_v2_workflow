@@ -3,7 +3,6 @@ import { useApp } from '../store.jsx';
 import { anyReleased, committedNet, unreleasedGroups, COL1, COL2, COL3, PLANS, J, fmt, k, s2sCount, s2sNet, sum, s2sRows } from '../data.js';
 import { Btn, EASE, Icon, Num, P, Pill } from '../components/ui.jsx';
 import { Composer } from '../components/Chat.jsx';
-import { XAlertCard } from './Excess.jsx';
 import AlertShell from '../components/AlertShell.jsx';
 
 const up = (d = 0) => ({ initial: { opacity: 0, y: 18 }, animate: { opacity: 1, y: 0 }, transition: { duration: 0.6, ease: EASE, delay: d } });
@@ -30,11 +29,11 @@ function L1Card() {
 
   return (
     <div className="as-wrap" data-card="l1">
-      <AlertShell cls="mp" num="01" tag="Markdown Prevention" tagIcon={P.tag} status={life ? status[0] : 'First MD in 13 days'} statusCls={life ? status[1] : 'warn'}
+      <AlertShell cls="mp" num="01" tag="Markdown Prevention" tagIcon={P.tag} status={S.mdReq && !S.ids.length ? `${S.mdReq.ids.length} date requests sent to MarkSmart` : life ? status[0] : 'First MD in 13 days'} statusCls={S.mdReq && !S.ids.length ? 'blue' : life ? status[1] : 'warn'}
         title="Protect Full-Price Selling" sub="Markdowns land soon. Act now."
         lead="<b>12 style-colors</b> go on markdown over the next 6 weeks"
-        metrics={[['Projected net benefit', '+$38.4K', 'good'], ['Sell-through', '54% → 61%'], ['Plans ready', '9']]}
-        callout="<b>1 style-color</b> has no stock to move"
+        metrics={[['Projected net benefit', '+$38.4K', 'good'], ['Sell-through', '54% → 61%'], ['Plans ready', '9'], ['Date extensions', String(PLANS.filter((p) => p.conf === 'High' && p.dec === 'delay').length)]]}
+        callout={`<b>${PLANS.filter((p) => p.conf === 'High' && p.dec === 'delay').length} style-colors</b> can still end up in excess. Iris recommends extending their markdown dates.`}
         footer="Iris · Prepared 12 min ago"
         links={!life && <span className="as-links"><button onClick={A.snooze}>Snooze</button><span>·</span><button onClick={A.dismiss}>Dismiss</button></span>}
         cta={life ? (partial ? 'Review remaining plans' : 'Follow the release') : 'Unlock +$38.4K Net Benefit'}
@@ -66,8 +65,8 @@ export default function Home() {
       <motion.p className="sub" {...up(0.25)}>I am Iris, how can I help you today?</motion.p>
       <motion.div style={{ width: 'min(740px,100%)', marginTop: 22 }} {...up(0.35)}><Composer big /></motion.div>
       <motion.div className="sect" {...up(0.45)}>
-        <div className="sechead"><span className="l">A DAY IN YOUR ALLOCATION · IRIS HAS PREPARED</span><span className="num" style={{ fontSize: 12.5 }}>2 active</span><span className="rule" /><span className="hide">Hide</span></div>
-        <div className="cards" style={{ gridTemplateColumns: 'minmax(300px,370px) minmax(300px,520px)', alignItems: 'start' }}><L1Card /><XAlertCard /></div>
+        <div className="sechead"><span className="l">A DAY IN YOUR ALLOCATION · IRIS HAS PREPARED</span><span className="num" style={{ fontSize: 12.5 }}>1 active</span><span className="rule" /><span className="hide">Hide</span></div>
+        <div className="cards" style={{ gridTemplateColumns: 'minmax(300px,560px)', alignItems: 'start' }}><L1Card /></div>
       </motion.div>
     </div>
   );

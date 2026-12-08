@@ -716,3 +716,12 @@ body { overflow: hidden; background: var(--bg); font-family: Inter, 'Manrope', s
 .scn-rec{display:flex;gap:8px;align-items:flex-start;background:var(--pur-soft);border:1px solid var(--pur-line);border-radius:10px;padding:9px 11px;font-size:13px;color:var(--ink);line-height:1.45}
 .scn-rec svg{color:var(--pur-solid);flex:none;margin-top:2px}
 .scn-decide{display:flex;flex-wrap:wrap;gap:8px}
+
+/* MarkSmart alert: same card as the InventorySmart alert, in the MarkSmart teal */
+.as-card.ms { background: linear-gradient(180deg, #F6FCFC, #fff 40%); border-color: #BFE3E3; box-shadow: 0 1px 2px rgba(18,23,53,.03), 0 26px 52px -32px rgba(14,124,134,.55); }
+.as-card.ms::before { background: linear-gradient(90deg, #0E7C86, #14B8A6 55%, #4DB38A); }
+.as-card.ms .as-num { background: #D6F1F0; color: #0B5560; }
+.as-card.ms .as-status.blue { background: #D6F1F0; color: #0B5560; }
+.as-card.ms .as-foot { border-top-color: #DCEEEE; }
+.as-card.ms .as-cta { background: linear-gradient(90deg, #0E7C86, #14A39B); box-shadow: 0 12px 22px -14px rgba(14,124,134,.75); }
+.as-card.ms .as-cta:hover { box-shadow: 0 22px 34px -14px rgba(14,124,134,.85); }

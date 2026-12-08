@@ -106,7 +106,11 @@ export function derive(S) {
   const pnet = (p) => (NOEXT.includes(p.id) ? SPEC_NO[p.id] : WITHEXT.includes(p.id) ? SPEC_EXT[p.id][inc(p, 'ext') ? 0 : 1] : 0);
   const inCart = (p) => !!(S.cart.noExt[p.id] || S.cart.withExt[p.id]);
   const selected = () => PLANS.filter(inCart);
-  const approvedPlans = () => PLANS.filter((p) => S.ids.includes(p.id)).map((p) => (S.eff && S.eff[p.id] ? { ...p, ...S.eff[p.id] } : p));
+  /* date extension requests sent on their own: the style-colors carry only the lift and value of the extension itself */
+  const approvedPlans = () => {
+    if (!S.ids.length && S.mdReq) return S.mdReq.ids.map((id) => { const p = PLANS.find((x) => x.id === id), r = S.mdReq.per[id]; return { ...p, dec: 'delay', to: p.from + r.lift, net: r.val }; });
+    return PLANS.filter((p) => S.ids.includes(p.id)).map((p) => (S.eff && S.eff[p.id] ? { ...p, ...S.eff[p.id] } : p));
+  };
   const ownerOK = (p) => (S.oa ? !!S.oa[p.id] : p.own);
   const warnState = (p) => S.warn[p.id];
   const mx = (p) => {
