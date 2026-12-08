@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, animate, motion } from 'framer-motion';
 import './agent.css';
 import { useApp } from '../store.jsx';
 import { EASE, Html, Icon, P } from './ui.jsx';
@@ -9,6 +9,8 @@ import { SK, irisCfg, msCfg } from './agentConfigs.js';
    No canvas, no side panel. Every step is a card in the same thread. */
 
 const rise = (d = 0) => ({ initial: { opacity: 0, y: 16 }, animate: { opacity: 1, y: 0 }, transition: { duration: 0.5, ease: EASE, delay: d } });
+const STEP_MS = 520;
+
 const Av = ({ ms }) => (ms ? <div className="msav"><Icon d={P.tag} size={15} /></div> : <div className="av"><Icon d={P.star} size={16} /></div>);
 const Row = ({ ms, children, delay = 0, full }) => (
   <motion.div className="ac-row" {...rise(delay)}><Av ms={ms} /><div className={`ac-body${full ? ' full' : ''}`}>{children}</div></motion.div>
@@ -19,53 +21,112 @@ const User = ({ children }) => (
 const Thinking = ({ ms, label }) => (
   <Row ms={ms}><div className="typing wide"><i /><i /><i />{label && <span>{label}</span>}</div></Row>
 );
-const Stat = ({ l, v, t }) => (<div className={`ac-stat ${t || ''}`}><small>{l}</small><b>{v}</b></div>);
 
-/* ---- 1. structured analysis progress ---- */
+/* number that counts up on mount */
+function Count({ c, duration = 1.3 }) {
+  const [v, setV] = useState(c.from);
+  useEffect(() => { const ctl = animate(c.from, c.v, { duration, ease: EASE, onUpdate: setV }); return () => ctl.stop(); }, []); // eslint-disable-line
+  return <>{c.f(v)}</>;
+}
+
+/* text that types in word by word, then reports back */
+function Stream({ html, onEnd, speed = 30 }) {
+  const toks = useMemo(() => html.split(' '), [html]);
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    if (n >= toks.length) { if (onEnd) onEnd(); return undefined; }
+    const id = setTimeout(() => setN(n + 1), speed);
+    return () => clearTimeout(id);
+  }, [n]); // eslint-disable-line
+  return <Html as="div" html={toks.slice(0, n).join(' ')} />;
+}
+
+/* ---- 1. analysis: a report being built, step by step ---- */
 function Analysis({ cfg, ms, onDone, done, secs }) {
-  const [i, setI] = useState(done ? cfg.phases.length : 0);
+  const [p, setP] = useState(0), [s, setS] = useState(0);
+  const total = cfg.phases.reduce((a, x) => a + x.steps.length, 0);
+  const finished = done || p >= cfg.phases.length;
+  const count = finished ? total : cfg.phases.slice(0, p).reduce((a, x) => a + x.steps.length, 0) + s;
   useEffect(() => {
     if (done) return undefined;
-    if (i >= cfg.phases.length) { const id = setTimeout(onDone, 500); return () => clearTimeout(id); }
-    const id = setTimeout(() => setI((x) => x + 1), 1150);
+    if (p >= cfg.phases.length) { const id = setTimeout(onDone, 650); return () => clearTimeout(id); }
+    const id = setTimeout(() => { if (s + 1 < cfg.phases[p].steps.length) setS(s + 1); else { setP(p + 1); setS(0); } }, STEP_MS);
     return () => clearTimeout(id);
-  }, [i, done]); // eslint-disable-line
-  const fin = i >= cfg.phases.length;
+  }, [p, s, done]); // eslint-disable-line
+  const share = Math.round((count / total) * 100);
   return (
     <Row ms={ms} full>
-      <div className={`ac-analysis${fin ? ' fin' : ''}`}>
+      <motion.div layout className={`ac-analysis${finished ? ' fin' : ''}`} transition={{ duration: 0.45, ease: EASE }}>
         <div className="ac-an-h">
-          <span className="ac-an-t">{fin ? `Process steps (${cfg.phases.length}/${cfg.phases.length})` : 'Preparing your recommendation report'}</span>
-          <span className="ac-an-s">{fin ? `Completed in ${secs}s` : `Step ${Math.min(i + 1, cfg.phases.length)} of ${cfg.phases.length}`}</span>
+          {!finished && <span className="ac-orb"><i /><i /></span>}
+          <span className="ac-an-t">{finished ? `Process steps (${cfg.phases.length}/${cfg.phases.length})` : ms ? 'Reviewing the alert against your rules' : 'Building your full-price report'}</span>
+          <span className="ac-an-s">{finished ? `Completed in ${secs}s` : `${share}%`}</span>
+          {!finished && <button className="ac-skip" onClick={() => setP(cfg.phases.length)}>Skip</button>}
         </div>
-        {!fin && <div className="ac-bar"><motion.i initial={{ width: '4%' }} animate={{ width: `${Math.max(8, (i / cfg.phases.length) * 100)}%` }} transition={{ duration: 0.8, ease: EASE }} /></div>}
+        {!finished && <div className="ac-bar"><motion.i animate={{ width: `${Math.max(4, share)}%` }} transition={{ duration: 0.5, ease: EASE }} /></div>}
         <ol className="ac-phases">
-          {cfg.phases.map((p, n) => (
-            <motion.li key={p.title} className={n < i ? 'done' : n === i ? 'now' : ''} initial={false} animate={{ opacity: n <= i ? 1 : 0.35 }}>
-              <span className="ac-ph-i">{n < i ? <Icon d={P.check} size={12} sw={3.2} /> : n === i ? <i className="spin" /> : n + 1}</span>
-              <span className="ac-ph-t"><b>{p.title}</b><small>{n < i ? p.found : n === i ? p.doing + '…' : ''}</small></span>
-            </motion.li>))}
+          {cfg.phases.map((ph, n) => {
+            const st = finished || n < p ? 'done' : n === p ? 'now' : '';
+            return (
+              <motion.li key={ph.title} className={st} initial={false} animate={{ opacity: st || finished ? 1 : 0.38 }}>
+                <span className="ac-ph-i">{st === 'done' ? <Icon d={P.check} size={12} sw={3.2} /> : st === 'now' ? <i className="spin" /> : n + 1}</span>
+                <span className="ac-ph-t">
+                  <b>{ph.title}</b>
+                  <AnimatePresence mode="wait" initial={false}>
+                    {st === 'now' && <motion.small key={`n${s}`} className="live" initial={{ opacity: 0, y: 5 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -5 }} transition={{ duration: 0.2 }}>{ph.steps[s]}…</motion.small>}
+                    {st === 'done' && !finished && <motion.small key="d" className="found" initial={{ opacity: 0, y: 5 }} animate={{ opacity: 1, y: 0 }}>{ph.found}</motion.small>}
+                  </AnimatePresence>
+                </span>
+              </motion.li>);
+          })}
         </ol>
-      </div>
+      </motion.div>
     </Row>
   );
 }
 
-/* ---- 2. insight cards: risk, opportunity, actions ---- */
+/* ---- 2. first response: summary line, headline numbers, three cards ---- */
+function Timeline({ data, label }) {
+  const max = Math.max(...data.map((d) => d[1]));
+  return (
+    <div className="ac-tl"><small>{label}</small>
+      <div className="ac-tl-b">
+        {data.map(([d, n], i) => (
+          <div key={d} className={i === 0 ? 'first' : ''}><b>{n}</b>
+            <motion.i initial={{ height: 0 }} animate={{ height: 8 + (n / max) * 40 }} transition={{ duration: 0.8, ease: EASE, delay: 0.5 + i * 0.12 }} /><span>{d}</span></div>))}
+      </div>
+    </div>
+  );
+}
+
 function Insights({ cfg, ms }) {
+  const [ld, setLd] = useState(false);
   return (
     <>
-      <Row ms={ms}><Html as="div" html={cfg.lead} /></Row>
-      <div className="ac-ins">
-        {cfg.cards.map((c, n) => (
-          <motion.div key={c.title} className={`ac-ic ${c.tone}`} {...rise(0.12 + n * 0.14)}>
-            <div className="ac-ic-h"><i />{c.title}</div>
-            {c.big && <div className="ac-ic-big"><b>{c.big}</b><span>{c.bigLabel}</span></div>}
-            {c.bullets && <ul>{c.bullets.map((b, k) => <li key={k}><Html html={b} /></li>)}</ul>}
-            {c.list && <ol>{c.list.map((a, k) => (<li key={a.title}><span className="n">{k + 1}</span><span><b>{a.title}</b><small>{a.desc}</small></span><em>{SK(a.val)}</em></li>))}</ol>}
-          </motion.div>))}
-      </div>
-      <Row ms={ms} delay={0.5}><Html as="div" html={cfg.next} /></Row>
+      <Row ms={ms}><Stream html={cfg.lead} onEnd={() => setLd(true)} /></Row>
+      {ld && (
+        <>
+          <div className="ac-strip">
+            {cfg.strip.map((t, n) => (
+              <motion.div key={t.l} className="ac-tile" {...rise(n * 0.09)}>
+                <small>{t.l}</small><b>{t.c ? <Count c={t.c} /> : t.t}</b><span>{t.sub}</span>
+              </motion.div>))}
+          </div>
+          <div className="ac-ins">
+            {cfg.cards.map((c, n) => (
+              <motion.div key={c.title} className={`ac-ic ${c.tone}`} {...rise(0.35 + n * 0.16)}>
+                <div className="ac-ic-h"><i />{c.title}</div>
+                {c.timeline && <Timeline data={c.timeline} label={c.tlLabel} />}
+                {c.bullets && <ul>{c.bullets.map((b, k) => <li key={k}><Html html={b} /></li>)}</ul>}
+                {c.rows && <div className="ac-lv">{c.rows.map(([l, v, sub]) => (<div key={l}><span><b>{l}</b><small>{sub}</small></span><em>{v}</em></div>))}</div>}
+                {c.list && <ol>{c.list.map((a, k) => (
+                  <li key={a.title}><span className="n">{k + 1}</span>
+                    <span><b>{a.title}</b><small>{a.desc}</small><i className="ac-share"><motion.u initial={{ width: 0 }} animate={{ width: `${a.share * 100}%` }} transition={{ duration: 0.9, ease: EASE, delay: 0.9 + k * 0.12 }} /></i></span>
+                    <em>{SK(a.val)}</em></li>))}</ol>}
+              </motion.div>))}
+          </div>
+          <Row ms={ms} delay={1}><Html as="div" html={cfg.next} /></Row>
+        </>)}
     </>
   );
 }
@@ -89,6 +150,7 @@ function ScenarioCard({ s, cfg, view, on, toggle, win, disabled, delay }) {
       <div className="ac-sc-top"><span className={`ac-tag ${s.tone}`}>{s.tag}</span>{s.rec && <span className="ac-star"><Icon d={P.star} size={11} sw={2} />{cfg.kind === 'ms' ? 'MarkSmart suggests' : 'Iris suggests'}</span>}</div>
       <div className="ac-sc-n"><span>Scenario {s.id}</span><b>{s.name}</b></div>
       <p className="ac-sc-d">{s.desc}</p>
+      <div className="ac-meter" title="Share of the best scenario's benefit"><motion.i initial={{ width: 0 }} animate={{ width: `${s.share * 100}%` }} transition={{ duration: 0.9, ease: EASE, delay: delay + 0.2 }} /></div>
       <div className="ac-kpis">
         {rows.map((k) => (<div key={k.k} className={`ac-kpi${win[k.k] && win[k.k].includes(s.id) ? ' win' : ''}`}><span>{k.label}</span><b>{k.text}</b></div>))}
       </div>
@@ -109,7 +171,7 @@ function ScenarioCard({ s, cfg, view, on, toggle, win, disabled, delay }) {
   );
 }
 
-function Scenarios({ cfg, ms, sel, toggle, view, setView, disabled, onCompare, onProceed }) {
+function Scenarios({ cfg, sel, toggle, view, setView, disabled, onCompare, onProceed }) {
   const win = useMemo(() => winners(cfg), [cfg]);
   const one = sel.length === 1 ? sel[0] : null;
   return (
@@ -119,11 +181,11 @@ function Scenarios({ cfg, ms, sel, toggle, view, setView, disabled, onCompare, o
         <div className="ac-seg" role="group" aria-label="Card size">{['compact', 'expanded'].map((v) => <button key={v} className={view === v ? 'on' : ''} onClick={() => setView(v)}>{v[0].toUpperCase() + v.slice(1)}</button>)}</div>
       </div>
       <div className="ac-grid">
-        {cfg.scenarios.map((s, n) => <ScenarioCard key={s.id} s={s} cfg={cfg} view={view} on={sel.includes(s.id)} toggle={toggle} win={win} disabled={disabled} delay={0.2 + n * 0.1} />)}
+        {cfg.scenarios.map((s, n) => <ScenarioCard key={s.id} s={s} cfg={cfg} view={view} on={sel.includes(s.id)} toggle={toggle} win={win} disabled={disabled} delay={0.1 + n * 0.1} />)}
       </div>
       {!disabled && (
-        <motion.div className="ac-bar2" {...rise(0.3)}>
-          <span>{sel.length === 0 ? 'Select a scenario to proceed, or two or more to compare.' : sel.length === 1 ? `Scenario ${one} selected.` : `Scenarios ${sel.join(', ')} selected.`}</span>
+        <motion.div className="ac-bar2" {...rise(0.5)}>
+          <span>{sel.length === 0 ? 'Select one scenario to proceed, or two or more to compare.' : sel.length === 1 ? `Scenario ${one} selected.` : `Scenarios ${sel.join(', ')} selected.`}</span>
           <div>
             <button className="ac-btn sec" disabled={sel.length < 2} onClick={onCompare}>Compare {sel.length > 1 ? sel.length + ' ' : ''}scenarios</button>
             <button className="ac-btn pri" disabled={sel.length !== 1} onClick={() => onProceed(one)}>Proceed with {one ? 'Scenario ' + one : 'this scenario'}<Icon d={P.arrow} size={15} sw={2.4} /></button>
@@ -142,11 +204,11 @@ function Compare({ cfg, ids, ms, onProceed, locked }) {
   const rec = list.find((s) => s.rec) || [...list].sort((a, b) => b.m.net - a.m.net)[0];
   return (
     <Row ms={ms} full>
-      <Html as="div" html={`Here is how <b>${list.map((s) => 'Scenario ' + s.id).join(' and ')}</b> compare. The best value in each row is highlighted.`} />
+      <Html as="div" html={cfg.intro.compare(list)} />
       <motion.div className="ac-cmpcard" {...rise(0.15)}>
         <div className="ac-ct" style={{ gridTemplateColumns: `minmax(130px, 1.1fr) repeat(${list.length}, minmax(0, 1fr))` }}>
           <span className="h" />
-          {list.map((s) => <span key={s.id} className="h"><em>Scenario {s.id}</em><b>{s.name}</b></span>)}
+          {list.map((s) => <span key={s.id} className={`h${s.id === rec.id ? ' rec' : ''}`}><em>Scenario {s.id}{s.id === rec.id ? ' · suggested' : ''}</em><b>{s.name}</b></span>)}
           <span className="l">{cfg.kind === 'ms' ? 'Margin protected' : 'Net benefit'}</span>
           {list.map((s) => (<span key={s.id} className="v bars"><b>{SK(s.m.net)}</b><i><motion.u initial={{ width: 0 }} animate={{ width: `${(s.m.net / maxNet) * 100}%` }} transition={{ duration: 0.9, ease: EASE, delay: 0.3 }} /></i></span>))}
           {keys.filter((k) => k.k !== 'net').map((k0) => {
@@ -160,7 +222,7 @@ function Compare({ cfg, ids, ms, onProceed, locked }) {
         <div className="ac-trade">
           {list.map((s) => (<div key={s.id}><b>Scenario {s.id}</b><ul className="ac-pc pro">{s.pros.slice(0, 2).map((t) => <li key={t}>{t}</li>)}</ul><ul className="ac-pc con">{s.cons.slice(0, 1).map((t) => <li key={t}>{t}</li>)}</ul></div>))}
         </div>
-        <div className="ac-reco"><Icon d={P.trend} size={15} sw={2} /><span><b>{cfg.kind === 'ms' ? 'MarkSmart' : 'Iris'} suggests Scenario {rec.id}.</b> It leads on {cfg.kind === 'ms' ? 'margin protected' : 'net benefit'} ({SK(rec.m.net)}). Choose the one you want to move forward with.</span></div>
+        <div className="ac-reco"><Icon d={P.trend} size={15} sw={2} /><span><b>{cfg.kind === 'ms' ? 'MarkSmart' : 'Iris'} suggests Scenario {rec.id}.</b> It leads on {cfg.kind === 'ms' ? 'margin protected' : 'net benefit'} ({SK(rec.m.net)}). Choose the one to move forward with.</span></div>
         {!locked && <div className="ac-decide">{list.map((s) => <button key={s.id} className={`ac-btn ${s.id === rec.id ? 'pri' : 'sec'}`} onClick={() => onProceed(s.id)}>Proceed with Scenario {s.id}{s.id === rec.id && <Icon d={P.arrow} size={15} sw={2.4} />}</button>)}</div>}
       </motion.div>
     </Row>
@@ -182,7 +244,7 @@ function Confirm({ cfg, ms, s, acts, setActs, live, onExec, onBack }) {
   const total = acts.reduce((t, id) => t + cfg.actions[id].val, 0);
   return (
     <Row ms={ms} full>
-      <Html as="div" html={`Here are the actions in <b>Scenario ${s.id}: ${s.name}</b>. Untick anything you do not want to run, then confirm.`} />
+      <Html as="div" html={cfg.intro.confirm(s)} />
       <motion.div className={`ac-conf${live ? '' : ' lock'}`} {...rise(0.15)}>
         {all.map((id) => {
           const a = cfg.actions[id], blocked = a.requires && !on(a.requires);
@@ -197,7 +259,7 @@ function Confirm({ cfg, ms, s, acts, setActs, live, onExec, onBack }) {
               </div>
             </div>);
         })}
-        {warn.length > 0 && <div className="ac-warn"><Icon d={P.warn} size={15} sw={2} /><div><b>Handled for you</b>{warn.map((t) => <p key={t}>{t}</p>)}</div></div>}
+        {warn.length > 0 && <div className="ac-warn"><Icon d={P.warn} size={15} sw={2} /><div><b>Handled automatically</b>{warn.map((t) => <p key={t}>{t}</p>)}</div></div>}
         <div className="ac-total">
           <div><small>{acts.length} of {all.length} actions</small><b>{SK(total)}</b><span>{cfg.kind === 'ms' ? 'margin protected' : 'net benefit'}</span></div>
           {cfg.kind === 'iris' && <div><small>Sell-through</small><b>54% → {m.st.toFixed(1)}%</b></div>}
@@ -212,7 +274,7 @@ function Confirm({ cfg, ms, s, acts, setActs, live, onExec, onBack }) {
   );
 }
 
-/* ---- 6. execution progress ---- */
+/* ---- 6. execution: every sub-step visible ---- */
 function Exec({ cfg, ms, ids, onDone, A }) {
   const [i, setI] = useState(0);
   const [ln, setLn] = useState(0);
@@ -221,26 +283,31 @@ function Exec({ cfg, ms, ids, onDone, A }) {
   useEffect(() => {
     if (i >= ids.length) {
       if (!fin.current) { fin.current = true; cfg.finish(A); }
-      const id = setTimeout(onDone, 700); return () => clearTimeout(id);
+      const id = setTimeout(onDone, 800); return () => clearTimeout(id);
     }
     const lines = cfg.actions[ids[i]].exec;
     const id = setTimeout(() => (ln + 1 < lines.length ? setLn(ln + 1) : (setLn(0), setI(i + 1))), 780);
     return () => clearTimeout(id);
   }, [i, ln]); // eslint-disable-line
-  const pctDone = Math.min(100, Math.round(((i + (i < ids.length ? (ln + 1) / cfg.actions[ids[i]].exec.length : 1)) / ids.length) * 100));
+  const totalLines = ids.reduce((a, id) => a + cfg.actions[id].exec.length, 0);
+  const doneLines = ids.slice(0, i).reduce((a, id) => a + cfg.actions[id].exec.length, 0) + (i < ids.length ? ln : 0);
+  const pctDone = i >= ids.length ? 100 : Math.round((doneLines / totalLines) * 100);
   return (
     <Row ms={ms} full>
-      <Html as="div" html={ms ? 'Sending your decisions to the markdown owner and publishing the new strategy version. I will update you here.' : 'Executing in InventorySmart now. I will update you here as each action completes.'} />
+      <Html as="div" html={cfg.intro.exec} />
       <motion.div className="ac-exec" {...rise(0.1)}>
         <div className="ac-an-h"><span className="ac-an-t">Execution progress</span><span className="ac-an-s">{i >= ids.length ? 'Done' : `${pctDone}%`}</span></div>
-        <div className="ac-bar"><motion.i animate={{ width: `${i >= ids.length ? 100 : pctDone}%` }} transition={{ duration: 0.6, ease: EASE }} /></div>
+        <div className="ac-bar"><motion.i animate={{ width: `${Math.max(3, pctDone)}%` }} transition={{ duration: 0.6, ease: EASE }} /></div>
         <ol className="ac-phases">
           {ids.map((id, n) => {
             const a = cfg.actions[id], state = n < i ? 'done' : n === i ? 'now' : '';
             return (
               <li key={id} className={state}>
                 <span className="ac-ph-i">{state === 'done' ? <Icon d={P.check} size={12} sw={3.2} /> : state === 'now' ? <i className="spin" /> : n + 1}</span>
-                <span className="ac-ph-t"><b>{a.title}</b><small>{state === 'done' ? `Done · ${SK(a.val)}` : state === 'now' ? a.exec[ln] + '…' : 'Waiting'}</small></span>
+                <span className="ac-ph-t"><b>{a.title}{state === 'done' && <em className="ac-ok">{SK(a.val)}</em>}</b>
+                  {state && (<ul className="ac-ex">{a.exec.map((t, k) => { const d = state === 'done' || k < ln, nw = state === 'now' && k === ln; return (
+                    <li key={t} className={d ? 'd' : nw ? 'n' : ''}><span>{d ? <Icon d={P.check} size={10} sw={3.6} /> : nw ? <i className="spin" /> : null}</span>{t}</li>); })}</ul>)}
+                </span>
               </li>);
           })}
         </ol>
@@ -254,10 +321,17 @@ function Done({ cfg, ms, ids, go }) {
   const sm = cfg.summary(ids);
   return (
     <Row ms={ms} full>
-      <Html as="div" html={`<b>${cfg.doneNote}</b> Here is what was executed and what happens next.`} />
+      <Html as="div" html={cfg.intro.done} />
       <motion.div className="ac-done" {...rise(0.15)}>
-        <div className="ac-done-h"><span className="ok"><Icon d={P.check} size={16} sw={3.2} /></span><b>Outcome summary</b></div>
-        <div className="ac-stats">{sm.tiles.map(([l, v, t]) => <Stat key={l} l={l} v={v} t={t} />)}</div>
+        <div className="ac-done-h">
+          <span className="ok">
+            <svg width="30" height="30" viewBox="0 0 30 30"><motion.circle cx="15" cy="15" r="13" fill="none" stroke="#fff" strokeWidth="2" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 0.5 }} />
+              <motion.path d="M9 15.5l4 4 8-9" fill="none" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 0.4, delay: 0.45 }} /></svg>
+          </span>
+          <b>Outcome summary</b>
+        </div>
+        <div className="ac-stats">{sm.tiles.map(([l, v, t, c], n) => (
+          <motion.div key={l} className={`ac-stat ${t || ''}`} {...rise(0.2 + n * 0.08)}><small>{l}</small><b>{c ? <Count c={c} /> : v}</b></motion.div>))}</div>
         <div className="ac-out"><span className="ac-eye">EXECUTED</span>{sm.out.map((o) => (<div key={o.title}><Icon d={P.check} size={14} sw={3} /><span><b>{o.title}</b><small>{o.text}</small></span><em>{SK(o.val)}</em></div>))}</div>
         <div className="ac-next"><b>What happens next</b><ol>{sm.next.map((t) => <li key={t}>{t}</li>)}</ol></div>
         <div className="ac-decide">{cfg.doneButtons.map(([k, label, act]) => <button key={act} className={`ac-btn ${k === 'primary' ? 'pri' : 'sec'}`} onClick={() => go(act)}>{label}{k === 'primary' && <Icon d={P.arrow} size={15} sw={2.4} />}</button>)}</div>
@@ -268,9 +342,9 @@ function Done({ cfg, ms, ids, go }) {
 
 /* ================================================================== */
 export default function AgentChat({ kind, onBack }) {
-  const { D, A, setAgent } = useApp();
+  const { D, S, A, setAgent } = useApp();
   const ms = kind === 'ms';
-  const cfg = useMemo(() => (ms ? msCfg(D) : irisCfg()), [kind]); // eslint-disable-line
+  const cfg = useMemo(() => (ms ? msCfg(D, S) : irisCfg()), [kind]); // eslint-disable-line
   const [ready, setReady] = useState(false);
   const [view, setView] = useState('compact');
   const [sel, setSel] = useState([]);
@@ -283,9 +357,9 @@ export default function AgentChat({ kind, onBack }) {
   const push = (e) => setLog((l) => [...l, { id: idn.current++, ...e }]);
   const later = (label, fn, ms2 = 900) => { setBusy(label); setTimeout(() => { setBusy(null); fn(); }, ms2); };
   const cur = (id) => cfg.scenarios.find((s) => s.id === id);
-  const secs = useRef(((cfg.phases.length * 1150 + 500) / 1000).toFixed(1));
+  const secs = useRef(((cfg.phases.reduce((a, x) => a + x.steps.length, 0) * STEP_MS + 650) / 1000).toFixed(1));
 
-  useEffect(() => { const el = th.current; if (el && (ready || log.length)) el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' }); }, [log.length, busy, ready]);
+  useEffect(() => { const el = th.current; if (el && log.length) el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' }); }, [log.length, busy]);
 
   const toggle = (id) => setSel((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id].sort()));
   const compare = () => {
@@ -302,7 +376,7 @@ export default function AgentChat({ kind, onBack }) {
     setPhase('ready');
     setLog((l) => l.map((e) => (e.type === 'confirm' ? { ...e, dead: true } : e)));
     push({ type: 'user', text: 'Back to the scenarios' });
-    later('', () => push({ type: 'iris', html: 'No problem. Pick another scenario above, or compare more than one.' }), 500);
+    later('', () => push({ type: 'iris', html: cfg.intro.back }), 500);
     setTimeout(() => { const el = th.current && th.current.querySelector('.ac-scen'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 1100);
   };
   const exec = () => {
@@ -314,12 +388,12 @@ export default function AgentChat({ kind, onBack }) {
   const ask = (q) => {
     const v = q.trim(); if (!v || busy) return;
     setText(''); push({ type: 'user', text: v.replace(/</g, '&lt;') });
-    later('Looking at your data…', () => push({ type: 'iris', html: cfg.answer(v) }), 900);
+    later('Checking the numbers…', () => push({ type: 'iris', html: cfg.answer(v) }), 900);
   };
   const go = (a) => {
     if (a === 'back') onBack();
-    else if (a === 'toMS') { setAgent(null); A.openMS(); }
-    else if (a === 'toIris') { setAgent(null); A.backToIris(); }
+    else if (a === 'toMS') { A.openMS(); setTimeout(() => setAgent(null), 1700); }
+    else if (a === 'toIris') { A.backToIris(); setTimeout(() => setAgent(null), 1500); }
   };
   const lastConfirm = [...log].reverse().find((e) => e.type === 'confirm' && !e.dead);
 
@@ -336,7 +410,7 @@ export default function AgentChat({ kind, onBack }) {
           <User>{cfg.query}</User>
           <Analysis cfg={cfg} ms={ms} onDone={() => setReady(true)} done={ready} secs={secs.current} />
           {ready && <Insights cfg={cfg} ms={ms} />}
-          {ready && <Scenarios cfg={cfg} ms={ms} sel={sel} toggle={toggle} view={view} setView={setView} disabled={phase !== 'ready'} onCompare={compare} onProceed={proceed} />}
+          {ready && <Scenarios cfg={cfg} sel={sel} toggle={toggle} view={view} setView={setView} disabled={phase !== 'ready'} onCompare={compare} onProceed={proceed} />}
           {log.map((e) => {
             if (e.type === 'user') return <User key={e.id}>{e.text}</User>;
             if (e.type === 'iris') return <Row key={e.id} ms={ms}><Html as="div" html={e.html} /></Row>;

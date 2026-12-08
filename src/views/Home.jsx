@@ -32,9 +32,9 @@ function L1Card() {
     <div className="as-wrap" data-card="l1">
       <AlertShell cls="mp" num="01" tag="Markdown Prevention" tagIcon={P.tag} status={life ? status[0] : 'First MD in 13 days'} statusCls={life ? status[1] : 'warn'}
         title="Protect Full-Price Selling" sub="Markdowns land soon. Act now."
-        lead="<b>12 style-colors</b> go on markdown in 4–6 weeks"
+        lead="<b>12 style-colors</b> go on markdown over the next 6 weeks"
         metrics={[['Projected net benefit', '+$38.4K', 'good'], ['Sell-through', '54% → 61%'], ['Plans ready', '9']]}
-        callout="<b>3 style-colors</b> have no stock to move"
+        callout="<b>1 style-color</b> has no stock to move"
         footer="Iris · Prepared 12 min ago"
         links={!life && <span className="as-links"><button onClick={A.snooze}>Snooze</button><span>·</span><button onClick={A.dismiss}>Dismiss</button></span>}
         cta={life ? (partial ? 'Review remaining plans' : 'Follow the release') : 'Unlock +$38.4K Net Benefit'}
