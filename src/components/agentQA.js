@@ -32,7 +32,7 @@ const pairBuild = (kind) => (ctx) => {
     ['Sell-through', pct(a.m.st), pct(b.m.st), sgn(a.m.st - b.m.st) + ' pts'],
     ...(kind === 'ms'
       ? [['Style-colors changed', String(a.m.n), String(b.m.n), sgn(a.m.n - b.m.n, String)], ['Excess to re-check', String(a.m.excess), String(b.m.excess), sgn(a.m.excess - b.m.excess, String)]]
-      : [['New stores', String(a.m.stores), String(b.m.stores), sgn(a.m.stores - b.m.stores, String)], ['Forecast risk', a.risk[0], b.risk[0], '']]),
+      : [['New stores', String(a.m.newStores), String(b.m.newStores), sgn(a.m.newStores - b.m.newStores, String)], ['Forecast risk', a.risk[0], b.risk[0], '']]),
   ];
   return {
     head: `Scenario ${a.id} adds ${SK(a.m.net - b.m.net)} over Scenario ${b.id}.`,
@@ -44,19 +44,32 @@ const pairBuild = (kind) => (ctx) => {
 const pairEntry = (kind) => ({ id: 'pair', q: (ctx) => { const [a, b] = sorted(ctx.compared.map((id) => ctx.scenarios.find((s) => s.id === id))); return kind === 'ms' ? `What does Scenario ${a.id} give me over Scenario ${b.id} in margin and sell-through, and how much more excess stock does it leave to re-check?` : `What do I get from Scenario ${a.id} over Scenario ${b.id} in margin and sell-through, and what extra forecast risk comes with it?`; }, show: (ctx) => ctx.compared && ctx.compared.length > 1, build: pairBuild(kind) });
 
 /* ------------------------------------------------------------------ Iris */
-export function irisQA({ A, full, tr, aaExt, scenarios, rec, top, timeline, gate, exItems, xt, base, down, capacity }) {
+export function irisQA({ A, full, tr, aaExt, scenarios, rec, top, timeline, gate, exItems, xt, base, down, capacity, rowsInfo }) {
   const second = sorted(scenarios)[1];
   const other = rec.id === top.id ? (second || rec) : top;
   const keep = Math.round((rec.m.net / top.m.net) * 100);
   const entries = [
     pairEntry('iris'),
+    { id: 'rule', q: () => { const a = rowsInfo.rows.find((r) => r.lever === 's2s'), b = rowsInfo.rows.find((r) => r.lever === 'cons'); return `How do you decide between store-to-store and an MD-aware plan for each style-color, for example ${a.name} against ${b.name}?`; }, keys: /decide|rule|store-to-store|constraint|min\b|wos|why.*(transfer|store-to)/,
+      build: () => {
+        const s2s = rowsInfo.rows.filter((r) => r.lever === 's2s'), cons = rowsInfo.rows.filter((r) => r.lever === 'cons');
+        return {
+          head: `Weeks of supply against weeks left decides it: ${s2s.length} style-colors get store-to-store, ${cons.length} get an MD-aware plan.`,
+          table: { head: ['On-hand WOS today', 'Primary lever', 'Style-colors'], rows: [
+            ['Above the weeks left to markdown', 'Store-to-store: stock already outlasts the date', `${s2s.length}: ${s2s.map((r) => r.name.split(' ')[0]).join(', ')}`],
+            ['Below the weeks left to markdown', 'MD-aware plan: lower Min on Low-ROS stores, raise WOS on High-ROS stores', `${cons.length}: ${cons.map((r) => r.name.split(' ')[0]).join(', ')}`],
+          ] },
+          points: [`Stores selling below ${rowsInfo.rosThreshold} unit a week are Low-ROS, above it High-ROS.`, 'If stock already outlasts the date, allocation cannot fix it, so stock moves from slow stores to fast ones.', 'If stock runs out first, allocation keeps triggering, so Min and WOS are set to stop it feeding slow stores.', 'Store extension and the date extension are add-ons, only where a style qualifies.'],
+          follow: ['why'],
+        };
+      } },
     { id: 'why', q: rec.id === top.id ? `Why do you recommend Scenario ${rec.id}, and how does it compare with the next best option on margin and risk?` : `Scenario ${rec.id} keeps ${keep}% of the benefit. Why do you recommend it over Scenario ${top.id}, and what exactly would I give up?`, keys: /why|recommend|suggest|best|which/,
       build: () => ({
         head: rec.id === top.id ? `Scenario ${rec.id} has the highest benefit.` : `Scenario ${rec.id} keeps ${keep}% of the benefit at lower risk.`,
         table: { head: ['', `Scenario ${rec.id}`, `Scenario ${other.id}`, 'Gap'], rows: [
           ['Net benefit', SK(rec.m.net), SK(other.m.net), sgn(other.m.net - rec.m.net, (x) => '$' + m1(x) + 'K')],
           ['Sell-through', pct(rec.m.st), pct(other.m.st), sgn(other.m.st - rec.m.st) + ' pts'],
-          ['New stores', String(rec.m.stores), String(other.m.stores), sgn(other.m.stores - rec.m.stores, String)],
+          ['New stores', String(rec.m.newStores), String(other.m.newStores), sgn(other.m.newStores - rec.m.newStores, String)],
           ['Forecast risk', rec.risk[0], other.risk[0], ''],
         ] },
         points: rec.id === top.id
@@ -113,8 +126,8 @@ export function irisQA({ A, full, tr, aaExt, scenarios, rec, top, timeline, gate
       }) },
   ];
   return makeQA({ entries, stages: {
-    ready: ['why', 'excess', 'nothing', 'newstores', 'capacity', 'transfers'],
-    compare: ['pair', 'why', 'excess', 'newstores', 'capacity', 'transfers'],
+    ready: ['rule', 'why', 'excess', 'nothing', 'newstores', 'capacity', 'transfers'],
+    compare: ['pair', 'why', 'rule', 'excess', 'newstores', 'capacity', 'transfers'],
     confirm: ['excess', 'after', 'capacity', 'newstores', 'transfers'],
     done: ['next', 'after'],
     exec: [],

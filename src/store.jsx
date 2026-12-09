@@ -186,7 +186,8 @@ export function AppProvider({ children }) {
         if (!(o && o.quiet)) { setCelebrate({ id: uid++, n: 0, publish: true }); setTimeout(() => setCelebrate(null), 1700); }
       },
       /* unified agent chat: execute what the user confirmed, using the same state the guided flow uses */
-      agentCommit: (combo, adj = 0, req = null) => { if (ref.current.approved) return; upd((n) => { applyCart(n, 'combo:' + combo); doGo(n, 4); n.t = 999; if (adj && n.final) n.final.st -= adj; n.mdReq = req; }); },
+      /* spec: the cart to commit, the per-style outcome to show MarkSmart, and the total from the style-level model */
+      agentCommit: (spec) => { if (ref.current.approved) return; upd((n) => { n.cart.noExt = {}; n.cart.withExt = {}; n.cart.s2s = {}; spec.cart.noExt.forEach((id) => { n.cart.noExt[id] = true; n.cart.extMode[id] = 'without'; }); spec.cart.withExt.forEach((id) => { n.cart.withExt[id] = true; n.cart.extMode[id] = 'with'; }); spec.cart.s2s.forEach((id) => { n.cart.s2s[id] = true; }); doGo(n, 4); n.t = 999; Object.keys(spec.eff).forEach((id) => { n.eff[id] = { ...(n.eff[id] || {}), ...spec.eff[id] }; }); if (n.final) { n.final.st = spec.st; n.final.net = spec.net; } n.mdReq = spec.req; }); },
       agentMdReq: (req) => upd((n) => { n.mdReq = req; }),
       agentMsRun: (ids) => upd((n) => { n.msSel = {}; ids.forEach((id) => { n.msSel[id] = true; }); n.sent = ids; n.oa = {}; ids.forEach((id) => { n.oa[id] = true; }); n.affOpen = false; n.pub = null; doGo(n, 7); n.msView = 'chat'; n.msCanvas = false; }),
       msAsk: (q) => upd((n) => { if (n.msView === 'home') { n.msView = 'chat'; n.msLoaded = true; } n.msx.push({ id: uid++, q: q.replace(/</g, '&lt;'), a: MSA[q] || 'In this prototype I answer the suggested prompts. Pick one from the list.' }); }),

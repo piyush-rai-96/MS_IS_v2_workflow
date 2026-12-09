@@ -6,6 +6,7 @@ import { useApp } from '../store.jsx';
 import { EASE, Html, Icon, Num, P } from './ui.jsx';
 import { SK, irisCfg, msCfg } from './agentConfigs.js';
 import { est2, PORTFOLIO } from '../data.js';
+import { RULES } from '../demoData.js';
 
 const BASE = PORTFOLIO.baseST;
 
@@ -119,8 +120,47 @@ function Lifts({ data }) {
   );
 }
 
-function Insights({ cfg, ms }) {
+function InsightCard({ c, n }) {
+  return (
+    <motion.div className={`ac-ic ${c.tone}${c.wide ? ' wide' : ''}`} {...rise(0.35 + n * 0.16)}>
+      <div className="ac-ic-h"><i />{c.title}{c.sub && <small>{c.sub}</small>}</div>
+      {c.timeline && <Timeline data={c.timeline} label={c.tlLabel} />}
+      {c.bullets && <ul>{c.bullets.map((b, k) => <li key={k}><Html html={b} /></li>)}</ul>}
+      {c.lifts && <Lifts data={c.lifts} />}
+      {c.excess && (
+        <div className="ac-xw">
+          <div className="ac-xw-t">{c.excess.tiles.map((t) => <div key={t.l}><small>{t.l}</small><b>{t.v}</b><span>{t.sub}</span></div>)}</div>
+          <div className="ac-xw-tb">
+            <span className="th">Style-color</span><span className="th">Markdown date</span><span className="th r">Unsold at markdown</span><span className="th r">Extra full-price units</span><span className="th r">Margin</span>
+            {c.excess.items.map((r) => (
+              <Fragment key={r.id}>
+                <span className="k"><b>{r.name}</b><small>{r.color} · {r.dc} units at the DC</small></span>
+                <span className="dt"><em>{r.md}</em><Icon d={P.arrow} size={13} sw={2.2} /><b>{r.nd}</b><u>+{r.days} days</u></span>
+                <span className="r">{r.risk}</span><span className="r">+{r.extra}</span><span className="r g">{SK(r.val)}</span>
+              </Fragment>))}
+          </div>
+          <p className="ac-xw-r">{c.excess.rule}</p>
+        </div>)}
+      {c.actions && (
+        <div className="ac-acts">
+          {c.actions.length > 1 && <div className="cf-bar">{c.actions.map((x, k) => <motion.u key={x.title} style={{ background: x.color }} initial={{ width: 0 }} animate={{ width: `${x.share * 100}%` }} transition={{ duration: 0.9, ease: EASE, delay: 0.7 + k * 0.1 }} />)}</div>}
+          <div className="ac-acts-g" style={{ gridTemplateColumns: `repeat(${c.actions.length}, minmax(0, 1fr))` }}>
+            {c.actions.map((x) => (
+              <div key={x.title} className="ac-act2" style={{ '--c': x.color }}>
+                <i /><b>{x.title}</b><p>{x.desc}</p>{x.note && <span className="nt">{x.note}</span>}
+                <div><em>{SK(x.val)}</em><span>{Math.round(x.share * 100)}% of the benefit</span></div>
+              </div>))}
+          </div>
+        </div>)}
+      {c.insight && <div className="ac-ic-in"><Icon d={P.trend} size={13} sw={2.2} /><span>{c.insight}</span></div>}
+    </motion.div>
+  );
+}
+
+/* lead and headline numbers, then the cards that come first, then whatever the caller puts between (scenarios, style table), then supporting analysis */
+function Insights({ cfg, ms, children }) {
   const [ld, setLd] = useState(false);
+  const early = cfg.cards.filter((c) => !c.late), late = cfg.cards.filter((c) => c.late);
   return (
     <>
       <Row ms={ms}><Stream html={cfg.lead} onEnd={() => setLd(true)} /></Row>
@@ -132,42 +172,14 @@ function Insights({ cfg, ms }) {
                 <small>{t.l}</small><b>{t.c ? <Count c={t.c} /> : t.t}</b><span>{t.sub}</span>
               </motion.div>))}
           </div>
-          <div className="ac-rep">
-            {cfg.cards.map((c, n) => (
-              <motion.div key={c.title} className={`ac-ic ${c.tone}${c.wide ? ' wide' : ''}`} {...rise(0.35 + n * 0.16)}>
-                <div className="ac-ic-h"><i />{c.title}{c.sub && <small>{c.sub}</small>}</div>
-                {c.timeline && <Timeline data={c.timeline} label={c.tlLabel} />}
-                {c.bullets && <ul>{c.bullets.map((b, k) => <li key={k}><Html html={b} /></li>)}</ul>}
-                {c.lifts && <Lifts data={c.lifts} />}
-                {c.excess && (
-                  <div className="ac-xw">
-                    <div className="ac-xw-t">{c.excess.tiles.map((t) => <div key={t.l}><small>{t.l}</small><b>{t.v}</b><span>{t.sub}</span></div>)}</div>
-                    <div className="ac-xw-tb">
-                      <span className="th">Style-color</span><span className="th">Markdown date</span><span className="th r">Unsold at markdown</span><span className="th r">Extra full-price units</span><span className="th r">Margin</span>
-                      {c.excess.items.map((r) => (
-                        <Fragment key={r.id}>
-                          <span className="k"><b>{r.name}</b><small>{r.color} · {r.dc} units at the DC</small></span>
-                          <span className="dt"><em>{r.md}</em><Icon d={P.arrow} size={13} sw={2.2} /><b>{r.nd}</b><u>+{r.days} days</u></span>
-                          <span className="r">{r.risk}</span><span className="r">+{r.extra}</span><span className="r g">{SK(r.val)}</span>
-                        </Fragment>))}
-                    </div>
-                    <p className="ac-xw-r">{c.excess.rule}</p>
-                  </div>)}
-                {c.actions && (
-                  <div className="ac-acts">
-                    {c.actions.length > 1 && <div className="cf-bar">{c.actions.map((x, k) => <motion.u key={x.title} style={{ background: x.color }} initial={{ width: 0 }} animate={{ width: `${x.share * 100}%` }} transition={{ duration: 0.9, ease: EASE, delay: 0.7 + k * 0.1 }} />)}</div>}
-                    <div className="ac-acts-g" style={{ gridTemplateColumns: `repeat(${c.actions.length}, minmax(0, 1fr))` }}>
-                      {c.actions.map((x) => (
-                        <div key={x.title} className="ac-act2" style={{ '--c': x.color }}>
-                          <i /><b>{x.title}</b><p>{x.desc}</p>{x.note && <span className="nt">{x.note}</span>}
-                          <div><em>{SK(x.val)}</em><span>{Math.round(x.share * 100)}% of the benefit</span></div>
-                        </div>))}
-                    </div>
-                  </div>)}
-                {c.insight && <div className="ac-ic-in"><Icon d={P.trend} size={13} sw={2.2} /><span>{c.insight}</span></div>}
-              </motion.div>))}
-          </div>
-          <Row ms={ms} delay={1}><Html as="div" html={cfg.next} /></Row>
+          {early.length > 0 && <div className="ac-rep">{early.map((c, n) => <InsightCard key={c.title} c={c} n={n} />)}</div>}
+          <Row ms={ms} delay={0.6}><Html as="div" html={cfg.next} /></Row>
+          {children}
+          {late.length > 0 && (
+            <>
+              <div className="ac-sec-h"><span className="ac-eye">SUPPORTING ANALYSIS</span><span className="ac-rule" /></div>
+              <div className="ac-rep">{late.map((c, n) => <InsightCard key={c.title} c={c} n={n} />)}</div>
+            </>)}
         </>)}
     </>
   );
@@ -184,12 +196,12 @@ const winners = (cfg) => {
   return w;
 };
 
-function ScenarioCard({ s, cfg, view, on, toggle, win, disabled, delay }) {
+function ScenarioCard({ s, cfg, view, on, toggle, win, disabled, delay, chosen, onChoose }) {
   const exp = view === 'expanded';
   const rows = s.kpis.filter((k) => exp || !k.more);
   return (
-    <motion.div layout className={`ac-sc${on ? ' on' : ''}${s.rec ? ' rec' : ''}${disabled ? ' off' : ''}`} {...rise(delay)}>
-      <div className="ac-sc-top"><span className={`ac-tag ${s.tone}`}>{s.tag}</span>{s.rec && <span className="ac-star"><Icon d={P.star} size={11} sw={2} />Suggested</span>}</div>
+    <motion.div layout className={`ac-sc${on ? ' on' : ''}${s.rec ? ' rec' : ''}${disabled ? ' off' : ''}${chosen ? ' chosen' : ''}${onChoose ? ' pick' : ''}`} {...rise(delay)} onClick={(e) => { if (onChoose && !disabled && !e.target.closest('label')) onChoose(s.id); }}>
+      <div className="ac-sc-top"><span className={`ac-tag ${s.tone}`}>{s.tag}</span>{s.rec && <span className="ac-star"><Icon d={P.star} size={11} sw={2} />Suggested</span>}{chosen && <span className="ac-chosen"><Icon d={P.check} size={11} sw={3.2} />Showing</span>}</div>
       <div className="ac-sc-n"><span>Scenario {s.id}</span><b>{s.name}</b></div>
       <p className="ac-sc-d">{s.desc}</p>
       <div className="ac-meter stack" title="Net benefit by action, scaled to the best scenario">{s.acts.map((id, i) => <motion.u key={id} style={{ background: cfg.actions[id].color }} initial={{ width: 0 }} animate={{ width: `${(cfg.actions[id].val / cfg.maxNet) * 100}%` }} transition={{ duration: 0.9, ease: EASE, delay: delay + 0.2 + i * 0.08 }} />)}</div>
@@ -213,24 +225,24 @@ function ScenarioCard({ s, cfg, view, on, toggle, win, disabled, delay }) {
   );
 }
 
-function Scenarios({ cfg, sel, toggle, view, setView, disabled, onCompare, onProceed }) {
+function Scenarios({ cfg, sel, toggle, view, setView, disabled, onCompare, onProceed, iris, chosen, onChoose }) {
   const win = useMemo(() => winners(cfg), [cfg]);
   const one = sel.length === 1 ? sel[0] : null;
   return (
     <div className="ac-scen">
       <div className="ac-scen-h">
-        <span className="ac-eye">SCENARIOS · SELECT THE ONES TO COMPARE</span><span className="ac-rule" />
+        <span className="ac-eye">{iris ? 'SCENARIOS · PICK ONE, TICK TWO OR MORE TO COMPARE' : 'SCENARIOS · SELECT THE ONES TO COMPARE'}</span><span className="ac-rule" />
         <div className="ac-seg" role="group" aria-label="Card size">{['compact', 'expanded'].map((v) => <button key={v} className={view === v ? 'on' : ''} onClick={() => setView(v)}>{v[0].toUpperCase() + v.slice(1)}</button>)}</div>
       </div>
       <div className={`ac-grid n${cfg.scenarios.length}`} style={{ gridTemplateColumns: `repeat(${cfg.scenarios.length <= 4 ? cfg.scenarios.length : 3}, minmax(0, 1fr))` }}>
-        {cfg.scenarios.map((s, n) => <ScenarioCard key={s.id} s={s} cfg={cfg} view={view} on={sel.includes(s.id)} toggle={toggle} win={win} disabled={disabled} delay={0.1 + n * 0.1} />)}
+        {cfg.scenarios.map((s, n) => <ScenarioCard key={s.id} s={s} cfg={cfg} view={view} on={sel.includes(s.id)} toggle={toggle} win={win} disabled={disabled} delay={0.1 + n * 0.1} chosen={chosen === s.id} onChoose={onChoose} />)}
       </div>
       {!disabled && (
         <motion.div className="ac-bar2" {...rise(0.5)}>
-          <span>{sel.length === 0 ? 'Select one scenario to proceed, or two or more to compare.' : sel.length === 1 ? `Scenario ${one} selected.` : `Scenarios ${sel.join(', ')} selected.`}</span>
+          <span>{iris ? (sel.length < 2 ? `Scenario ${chosen} is showing below. Tick two or more to compare them.` : `Scenarios ${sel.join(', ')} ticked.`) : sel.length === 0 ? 'Select one scenario to proceed, or two or more to compare.' : sel.length === 1 ? `Scenario ${one} selected.` : `Scenarios ${sel.join(', ')} selected.`}</span>
           <div>
             <button className="ac-btn sec" disabled={sel.length < 2} onClick={onCompare}>Compare {sel.length > 1 ? sel.length + ' ' : ''}scenarios</button>
-            <button className="ac-btn pri" disabled={sel.length !== 1} onClick={() => onProceed(one)}>Proceed with {one ? 'Scenario ' + one : 'this scenario'}<Icon d={P.arrow} size={15} sw={2.4} /></button>
+            {!iris && <button className="ac-btn pri" disabled={sel.length !== 1} onClick={() => onProceed(one)}>Proceed with {one ? 'Scenario ' + one : 'this scenario'}<Icon d={P.arrow} size={15} sw={2.4} /></button>}
           </div>
         </motion.div>)}
     </div>
@@ -272,9 +284,234 @@ function Compare({ cfg, ids, ms, onProceed, locked }) {
               <div className="cx-inc">{s.acts.map((id) => <span key={id}><i style={{ background: cfg.actions[id].color }} />{cfg.actions[id].short}</span>)}</div>
             </motion.div>))}
         </div>
-        {!locked && <div className="ac-decide">{list.map((s) => <button key={s.id} className={`ac-btn ${recIn && s.id === rec.id ? 'pri' : 'sec'}`} onClick={() => onProceed(s.id)}>Proceed with Scenario {s.id}{recIn && s.id === rec.id && <Icon d={P.arrow} size={15} sw={2.4} />}</button>)}</div>}
+        {!locked && <div className="ac-decide">{list.map((s) => <button key={s.id} className={`ac-btn ${recIn && s.id === rec.id ? 'pri' : 'sec'}`} onClick={() => onProceed(s.id)}>{cfg.kind === 'iris' ? 'Use' : 'Proceed with'} Scenario {s.id}{recIn && s.id === rec.id && <Icon d={P.arrow} size={15} sw={2.4} />}</button>)}</div>}
       </motion.div>
     </Row>
+  );
+}
+
+/* ---- outcome: what the chosen scenario does when applied to every style-color it fits ---- */
+const fmtU = (n) => Math.round(n).toLocaleString('en-US');
+function Outcome({ cfg, scn, res }) {
+  const s = cfg.scenarios.find((x) => x.id === scn), b = res.byLever, none = res.styles.total - res.styles.applicable;
+  const lev = [['aa', 'MD-aware plans', 'Min and WOS set'], ['s2s', 'Store-to-store', 'stock moved'], ['ext', 'Store extension', 'new stores'], ['md', 'Markdown date extension', 'pending approval'], ['mdo', 'Markdown date extension', 'pending approval']].filter(([id]) => b[id].styles);
+  return (
+    <motion.div key={scn} className="oc" {...rise(0.05)}>
+      <div className="oc-h"><span className="ac-eye">OUTCOME · SCENARIO {s.id} · {s.name.toUpperCase()}</span>
+        <span className="oc-sub">Applied to {res.styles.on} of {res.styles.applicable} applicable style-colors{none ? `. ${none} have no action in this scenario.` : '.'}</span></div>
+      <div className="oc-k">
+        <div className="good"><small>Net benefit</small><b><Num value={res.net} format={(v) => SK(v)} duration={0.5} /></b><span>{Math.round((res.net / cfg.maxNet) * 100)}% of {SK(cfg.maxNet)} available</span></div>
+        <div><small>Sell-through</small><b><Num value={res.st} format={(v) => `${BASE}% → ${v.toFixed(1)}%`} duration={0.5} /></b><span>+{(res.st - BASE).toFixed(1)} pts</span></div>
+        <div><small>Excess avoided</small><b><Num value={res.avoided} format={fmtU} duration={0.5} /> <em>units</em></b><span>fewer unsold at markdown</span></div>
+        <div><small>Units moved</small><b><Num value={res.units} format={fmtU} duration={0.5} /></b><span>{res.transfers} transfers · {res.newStores} new stores</span></div>
+        <div><small>Stores impacted</small><b><Num value={res.stores} format={fmtU} duration={0.5} /></b><span>stores see a change</span></div>
+      </div>
+      {lev.length > 0 && (
+        <div className="oc-lv">
+          <div className="cf-bar">{lev.map(([id], k) => <motion.u key={id} style={{ background: cfg.actions[id].color }} initial={false} animate={{ width: `${(b[id].val / cfg.maxNet) * 100}%` }} transition={{ duration: 0.5, ease: EASE, delay: k * 0.05 }} />)}</div>
+          <div className="dn-rows">{lev.map(([id, t, note]) => (
+            <div key={id} className={cfg.actions[id].pending ? 'pend' : ''}><i style={{ background: cfg.actions[id].color }} /><span><b>{t}</b><small>{b[id].styles} style-color{b[id].styles > 1 ? 's' : ''} · {note}</small></span><em>{SK(b[id].val)}<small>{Math.round((b[id].val / cfg.maxNet) * 100)}% of the benefit</small></em></div>))}</div>
+        </div>)}
+    </motion.div>
+  );
+}
+
+/* ---- style-color table: what is recommended for each, with the decision KPIs, filter, selection and approval ---- */
+const LEVER_CHIPS = [['all', 'All'], ['aa', 'MD-aware plans'], ['s2s', 'Store-to-store'], ['ext', 'Store extension'], ['md', 'Date extension']];
+const LEVER_TAG = { cons: ['MD-aware plan', 'aa'], s2s: ['Store-to-store', 's2s'] };
+
+function Recommend({ v }) {
+  const r = v.r;
+  if (!v.applies) return <span className="st-none">No action in this scenario</span>;
+  const nf = new Set(r.moves.map((m) => m.from)).size, nt = new Set(r.moves.map((m) => m.to)).size;
+  const mda = v.baseOn && r.lever === 'cons', s2s = v.baseOn && r.lever === 's2s';
+  return (
+    <div className="st-rec">
+      {mda && (
+        <>
+          <div className="st-rh"><b>MD-aware plan</b><code>{r.planId}</code></div>
+          <div className="st-set"><span className="lb">Min</span><span className="v"><s>{r.min[0]}</s><Icon d={P.arrow} size={11} sw={2.4} /><b>{r.min[1]}</b> units</span><span className="wh low">{r.ros.low.stores} Low-ROS</span></div>
+          <div className="st-set"><span className="lb">WOS</span><span className="v"><s>{r.wosTarget[0]}</s><Icon d={P.arrow} size={11} sw={2.4} /><b>{r.wosTarget[1]}</b> wks</span><span className="wh high">{r.ros.high.stores} High-ROS</span></div>
+        </>)}
+      {s2s && (
+        <>
+          <div className="st-rh"><b>Store-to-store</b><code>{r.planId}</code></div>
+          <div className="st-set"><span className="lb">Move</span><span className="v"><b>{r.units.s2s}</b> units</span></div>
+          <div className="st-set"><span className="lb">Route</span><span className="v">{nf} <span className="wh low">Low-ROS</span><Icon d={P.arrow} size={11} sw={2.4} />{nt} <span className="wh high">High-ROS</span></span></div>
+        </>)}
+      {v.mdoOn && <div className="st-rh"><b>Date extension only</b><span className="st-mut">no stock moves</span></div>}
+      {(v.parts.ext > 0 || v.parts.md > 0 || v.mdoOn) && (
+        <div className="st-chips">
+          {v.parts.ext > 0 && <span className="x">+{r.newStores} new store{r.newStores > 1 ? 's' : ''}</span>}
+          {(v.parts.md > 0 || v.mdoOn) && <span className="d">Markdown {r.md} → {r.dx.nd}</span>}
+        </div>)}
+    </div>
+  );
+}
+
+function WosGauge({ r }) {
+  const mx = Math.max(r.wos, r.wl) * 1.2, over = r.wos > r.wl;
+  return (
+    <div className="st-wo">
+      <div className="st-wh"><b>{r.wos.toFixed(1)}</b><span> wks on hand</span></div>
+      <div className="st-g"><i className={over ? 'ov' : 'un'} style={{ width: `${(r.wos / mx) * 100}%` }} /><u style={{ left: `${(r.wl / mx) * 100}%` }} /></div>
+      <div className="st-gl">{r.wl.toFixed(1)} wks left to {r.md} · <span className={over ? 'ov' : 'un'}>{over ? 'stock outlasts the date' : 'allocation will trigger'}</span></div>
+    </div>
+  );
+}
+
+/* custom picker: only style-colors the scenario acts on, each with its lever, plan ID and benefit */
+function StylePicker({ rows, vmap, value, onChange, scn }) {
+  const [openP, setOpenP] = useState(false);
+  const [q, setQ] = useState('');
+  const ref = useRef(null);
+  useEffect(() => {
+    if (!openP) return undefined;
+    const h = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpenP(false); };
+    document.addEventListener('mousedown', h); return () => document.removeEventListener('mousedown', h);
+  }, [openP]);
+  const app = rows.filter((r) => vmap[r.id].applies), sel = rows.find((r) => r.id === value);
+  const list = app.filter((r) => `${r.name} ${r.color} ${r.sku} ${r.planId}`.toLowerCase().includes(q.toLowerCase()));
+  const pick = (id) => { onChange(id); setOpenP(false); setQ(''); };
+  return (
+    <div className="sp" ref={ref}>
+      <small>Style-color</small>
+      <button className={`sp-b${openP ? ' on' : ''}`} onClick={() => setOpenP((o) => !o)} aria-haspopup="listbox" aria-expanded={openP}>
+        {sel ? <><i style={{ background: sel.swatch }} /><span><b>{sel.name}</b><em>{sel.color} · {sel.planId}</em></span></> : <><span className="sp-all"><b>All · {scn}</b><em>{app.length} style-colors</em></span></>}
+        <Icon d={openP ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6'} size={14} sw={2.2} />
+      </button>
+      <AnimatePresence>
+        {openP && (
+          <motion.div className="sp-m" initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.16 }} role="listbox">
+            <input autoFocus placeholder="Search style, colour, SKU or plan ID" value={q} onChange={(e) => setQ(e.target.value)} />
+            <div className="sp-l">
+              <button className={`sp-o${!sel ? ' cur' : ''}`} onClick={() => pick('all')}><span className="sp-all"><b>All · {scn}</b><em>{app.length} style-colors</em></span><strong>{SK(app.reduce((t, r) => t + vmap[r.id].net, 0))}</strong></button>
+              {list.map((r) => { const v = vmap[r.id], tg = LEVER_TAG[r.lever]; return (
+                <button key={r.id} className={`sp-o${value === r.id ? ' cur' : ''}`} onClick={() => pick(r.id)} role="option" aria-selected={value === r.id}>
+                  <i style={{ background: r.swatch }} />
+                  <span className="sp-n"><b>{r.name}</b><em>{r.color} · {r.sku}</em></span>
+                  <span className="sp-t"><span className={`lv ${tg[1]}`}>{v.mdoOn ? 'Date extension' : tg[0]}</span><code>{r.planId}</code></span>
+                  <strong>{SK(v.net)}</strong>
+                </button>); })}
+              {list.length === 0 && <div className="sp-e">No match</div>}
+            </div>
+          </motion.div>)}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+function StyleTable({ cfg, res, picked, setPicked, fStyle, setStyle, fLever, setFLever, open, setOpen, onApprove, locked, touch, scn }) {
+  const rows = cfg.rows, vmap = Object.fromEntries(res.views.map((v) => [v.id, v]));
+  const inScn = rows.filter((r) => vmap[r.id].applies), outScn = rows.filter((r) => !vmap[r.id].applies);
+  const has = { aa: (v) => v.baseOn && v.r.lever === 'cons', s2s: (v) => v.baseOn && v.r.lever === 's2s', ext: (v) => v.parts.ext > 0, md: (v) => v.parts.md > 0 || v.mdoOn };
+  const count = { all: inScn.length, aa: 0, s2s: 0, ext: 0, md: 0 };
+  inScn.forEach((r) => ['aa', 's2s', 'ext', 'md'].forEach((k) => { if (has[k](vmap[r.id])) count[k] += 1; }));
+  const vis = inScn.filter((r) => (fStyle === 'all' || r.id === fStyle) && (fLever === 'all' || has[fLever](vmap[r.id])));
+  const allOn = vis.length > 0 && vis.every((r) => picked.has(r.id)), allOpen = vis.length > 0 && vis.every((r) => open.has(r.id));
+  const pick = (id) => { touch(); setPicked((p) => { const n = new Set(p); if (n.has(id)) n.delete(id); else n.add(id); return n; }); };
+  const pickAll = () => { touch(); setPicked((p) => { const n = new Set(p); vis.forEach((r) => (allOn ? n.delete(r.id) : n.add(r.id))); return n; }); };
+  const flip = (id) => { touch(); setOpen((o) => { const n = new Set(o); if (n.has(id)) n.delete(id); else n.add(id); return n; }); };
+  const openAll = () => { touch(); setOpen(allOpen ? new Set() : new Set(vis.map((r) => r.id))); };
+  const sn = (cfg.scenarios.find((x) => x.id === scn) || {}).name || `Scenario ${scn}`;
+  const shown = vis.reduce((t, r) => t + vmap[r.id].net, 0);
+  return (
+    <motion.div className="st" {...rise(0.1)}>
+      <div className="st-bar">
+        <div className="st-ttl"><span className="ac-eye">STYLE-COLOR RECOMMENDATIONS</span><span className="st-sn"><em>Scenario {scn}</em>{sn}</span><span className="st-sub">{inScn.length} style-colors acted on, with the numbers behind each recommendation</span></div>
+        <StylePicker rows={rows} vmap={vmap} value={fStyle} onChange={setStyle} scn={sn} />
+      </div>
+      <div className="st-chips2" role="group" aria-label="Filter by lever">
+        {LEVER_CHIPS.filter(([k]) => k !== 'all' && count[k] > 0).map(([k, l]) => (
+          <Fragment key={k}>
+            {k === 'ext' || (k === 'md' && count.ext === 0) ? <span className="st-sep">Add-ons</span> : null}
+            <button className={fLever === k ? 'on' : ''} onClick={() => { touch(); setFLever(fLever === k ? 'all' : k); }} aria-pressed={fLever === k}>{k === 'md' && !count.aa && !count.s2s ? 'Date extension only' : l}<em>{count[k]}</em></button>
+          </Fragment>))}
+        {fLever !== 'all' && <button className="st-clr" onClick={() => { touch(); setFLever('all'); }}>Show all {inScn.length}</button>}
+        <span className="st-shown">Showing {vis.length} of {inScn.length} · {SK(shown)}</span>
+      </div>
+      <div className="st-wrap">
+        <div className="st-t">
+          <div className="st-r st-h">
+            <span><input type="checkbox" checked={allOn} disabled={!vis.length || locked} onChange={pickAll} aria-label="Select all shown" /></span>
+            <span>Style-color</span><span>Store ROS</span><span>WOS vs weeks left</span><span className="r">Sell-through</span><span className="r">Net benefit</span><span>Iris recommends</span><span />
+          </div>
+          {vis.length === 0 && <div className="st-empty">No style-colors match this filter.</div>}
+          {vis.map((r) => {
+            const v = vmap[r.id], isOpen = open.has(r.id);
+            return (
+              <div key={r.id} className={`st-rw${isOpen ? ' open' : ''}${v.on ? '' : ' off'}`}>
+                <div className="st-r st-m" onClick={() => flip(r.id)} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter') flip(r.id); }}>
+                  <span onClick={(e) => e.stopPropagation()}><input type="checkbox" checked={v.on} disabled={locked} onChange={() => pick(r.id)} aria-label={`Select ${r.name}`} /></span>
+                  <span className="st-nm"><i style={{ background: r.swatch }} /><span><b>{r.name}</b><small>{r.color} · {r.sku}</small><small>{r.type} · {r.category}</small></span></span>
+                  <span className="st-ro"><b>{r.ros.low.stores} Low · {r.ros.high.stores} High</b><small>{r.ros.low.ros} / {r.ros.high.ros} a week</small></span>
+                  <WosGauge r={r} />
+                  <span className="r st-st"><b>{v.to.toFixed(1)}%</b><small>from {r.from}%</small><span className="up">+{(v.to - r.from).toFixed(1)} pts</span></span>
+                  <span className="r st-nt"><b>{SK(v.net)}</b><small>{v.baseOn ? r.stores + (v.parts.ext > 0 ? r.newStores : 0) : 0} stores</small></span>
+                  <span><Recommend v={v} /></span>
+                  <span className="st-cv"><Icon d={isOpen ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6'} size={14} sw={2.2} /></span>
+                </div>
+                <AnimatePresence initial={false}>{isOpen && <StyleDetail v={v} />}</AnimatePresence>
+              </div>);
+          })}
+        </div>
+      </div>
+      {outScn.length > 0 && <div className="st-out"><b>{outScn.length} not acted on in this scenario:</b> {outScn.map((r) => `${r.name} (${r.planId})`).join(', ')}</div>}
+      <div className="st-foot">
+        <div className="st-fs"><b>{res.styles.on} style-color{res.styles.on === 1 ? '' : 's'} selected</b><span>Draft · read-only simulation until you approve</span></div>
+        <div className="st-fb">
+          <button className="ac-btn sec" onClick={openAll}>{allOpen ? 'Hide detail' : 'Review in detail'}</button>
+          <button className="ac-btn pri" disabled={!res.styles.on || locked} onClick={onApprove}>Approve selected · <Num value={res.net} format={(x) => SK(x)} duration={0.4} /><Icon d={P.arrow} size={15} sw={2.4} /></button>
+        </div>
+      </div>
+    </motion.div>
+  );
+}
+
+function StyleDetail({ v }) {
+  const r = v.r, over = r.wos > r.wl, ids = [];
+  void ids;
+  const why = [
+    `On-hand WOS is ${r.wos.toFixed(1)} wks against ${r.wl.toFixed(1)} wks left to the ${r.md} markdown.`,
+    over ? 'Stock already outlasts the date, so allocation cannot fix it. Move stock from slow stores to fast ones.' : 'Stock runs out before the date, so allocation will keep triggering. Lower Min on slow stores and raise WOS on fast ones.',
+    `${r.ros.low.stores} Low-ROS stores sell ${r.ros.low.ros} a week and ${r.ros.high.stores} High-ROS stores sell ${r.ros.high.ros} a week (threshold ${RULES.rosThreshold}).`,
+    `Forecast confidence is ${r.conf}. Sell-through goes ${r.from}% → ${v.to.toFixed(1)}% with this scenario.`,
+  ];
+  return (
+    <motion.div className="st-d" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} transition={{ duration: 0.3, ease: EASE }}>
+      <div className="st-d-in">
+        <div className="st-d-c"><small>Why this recommendation</small><ul>{why.map((t) => <li key={t}>{t}</li>)}</ul></div>
+        <div className="st-d-c">
+          <small>{v.baseOn ? `${r.planId} · ` : ''}{v.baseOn && r.lever === 'cons' ? 'Constraints being set' : v.baseOn ? 'Transfers' : 'Date extension'}</small>
+          {v.baseOn && r.lever === 'cons' && (
+            <div className="st-tb c5">
+              <span className="th">Stores</span><span className="th">Count</span><span className="th">ROS</span><span className="th">Setting</span><span className="th r">Before → after</span>
+              <span>Low-ROS</span><span>{r.ros.low.stores}</span><span>{r.ros.low.ros}</span><span>Min (units)</span><span className="r"><s>{r.min[0]}</s> → <b>{r.min[1]}</b></span>
+              <span>High-ROS</span><span>{r.ros.high.stores}</span><span>{r.ros.high.ros}</span><span>WOS target (wks)</span><span className="r"><s>{r.wosTarget[0]}</s> → <b>{r.wosTarget[1]}</b></span>
+              <span>DC</span><span>1</span><span>-</span><span>Held for stores</span><span className="r"><b>{r.dc}</b> units</span>
+            </div>)}
+          {v.baseOn && r.lever === 's2s' && (
+            <div className="st-tb c4">
+              <span className="th">From (ROS)</span><span className="th">To (ROS)</span><span className="th r">Units</span><span className="th r">Margin vs source</span>
+              {r.moves.map((m) => (<Fragment key={`${m.from}-${m.to}`}><span>Store {m.from} <small>({m.fromRos})</small></span><span>Store {m.to} <small>({m.toRos})</small></span><span className="r">{m.units}</span><span className="r">${m.nm.toFixed(1)} vs ${m.src.toFixed(1)}</span></Fragment>))}
+            </div>)}
+          {v.mdoOn && <p className="st-note">No allocation change. About half of the lift is realised because no DC stock is released.</p>}
+          {v.parts.ext > 0 && <p className="st-note"><b>Store extension:</b> {r.newStores} new store{r.newStores > 1 ? 's' : ''} matched on rate of sale, {r.units.ext} units, medium forecast confidence.</p>}
+          {(v.parts.md > 0 || v.mdoOn) && <p className="st-note"><b>Date extension:</b> {r.md} → {r.dx.nd} (+{r.dx.days} days). About {v.extraUnits} more units sell at full price. Needs MarkSmart approval.</p>}
+        </div>
+        <div className="st-d-c">
+          <small>Value</small>
+          <div className="st-tb c2">
+            {v.baseOn && <><span>{r.lever === 'cons' ? 'MD-aware plan' : 'Store-to-store'}</span><span className="r g">{SK(v.parts.base)}</span></>}
+            {v.parts.ext > 0 && <><span>Store extension</span><span className="r g">{SK(v.parts.ext)}</span></>}
+            {(v.parts.md > 0 || v.mdoOn) && <><span>Date extension</span><span className="r g">{SK(v.parts.md + v.mdo)}</span></>}
+            <span className="tot">Net benefit</span><span className="r tot">{SK(v.net)}</span>
+            <span>Sell-through</span><span className="r">{r.from}% → {v.to.toFixed(1)}%</span>
+            <span>Stores impacted</span><span className="r">{v.baseOn ? r.stores + (v.parts.ext > 0 ? r.newStores : 0) : 0}</span>
+          </div>
+        </div>
+      </div>
+    </motion.div>
   );
 }
 
@@ -431,23 +668,23 @@ function Confirm({ cfg, ms, s, acts, setActs, live, onExec, onBack }) {
 }
 
 /* ---- 6. execution: counters, then every sub-step ---- */
-function Exec({ cfg, ms, ids, onDone, A }) {
+function Exec({ cfg, ms, acts, arg, onDone, A }) {
   const [i, setI] = useState(0);
   const [ln, setLn] = useState(0);
   const fin = useRef(false);
   useEffect(() => {
-    if (i >= ids.length) {
-      if (!fin.current) { fin.current = true; cfg.start(ids, A); cfg.finish(A); }
+    if (i >= acts.length) {
+      if (!fin.current) { fin.current = true; cfg.start(arg, A); cfg.finish(A); }
       const id = setTimeout(onDone, 500); return () => clearTimeout(id);
     }
-    const lines = cfg.actions[ids[i]].exec;
+    const lines = acts[i].exec;
     const id = setTimeout(() => (ln + 1 < lines.length ? setLn(ln + 1) : (setLn(0), setI(i + 1))), 780);
     return () => clearTimeout(id);
   }, [i, ln]); // eslint-disable-line
-  const totalLines = ids.reduce((a, id) => a + cfg.actions[id].exec.length, 0);
-  const doneLines = ids.slice(0, i).reduce((a, id) => a + cfg.actions[id].exec.length, 0) + (i < ids.length ? ln : 0);
-  const pctDone = i >= ids.length ? 100 : Math.round((doneLines / totalLines) * 100);
-  const doneIds = ids.slice(0, i), committed = doneIds.reduce((t, id) => t + (cfg.actions[id].pending ? 0 : cfg.actions[id].val), 0), pendingSum = doneIds.reduce((t, id) => t + (cfg.actions[id].pending ? cfg.actions[id].val : 0), 0), hasPending = ids.some((id) => cfg.actions[id].pending);
+  const totalLines = acts.reduce((s, x) => s + x.exec.length, 0);
+  const doneLines = acts.slice(0, i).reduce((s, x) => s + x.exec.length, 0) + (i < acts.length ? ln : 0);
+  const pctDone = i >= acts.length ? 100 : Math.round((doneLines / totalLines) * 100);
+  const doneA = acts.slice(0, i), committed = doneA.reduce((t, x) => t + (x.pending ? 0 : x.val), 0), pendingSum = doneA.reduce((t, x) => t + (x.pending ? x.val : 0), 0), hasPending = acts.some((x) => x.pending);
   return (
     <Row ms={ms} full>
       <Html as="div" html={cfg.intro.exec} />
@@ -455,14 +692,14 @@ function Exec({ cfg, ms, ids, onDone, A }) {
         <div className="cf-runk">
           <div><small>{ms ? 'Margin sent' : 'Committed so far'}</small><b><Num value={committed} format={(v) => SK(v)} duration={0.7} /></b></div>
           <div><small>{hasPending ? 'Pending approval' : 'Progress'}</small><b>{hasPending ? <Num value={pendingSum} format={(v) => SK(v)} duration={0.7} /> : <Num value={pctDone} format={(v) => Math.round(v) + '%'} duration={0.5} />}</b></div>
-          <div><small>Actions done</small><b>{Math.min(i, ids.length)} <em>of {ids.length}</em></b></div>
+          <div><small>Actions done</small><b>{Math.min(i, acts.length)} <em>of {acts.length}</em></b></div>
         </div>
         <div className="ac-bar"><motion.i animate={{ width: `${Math.max(3, pctDone)}%` }} transition={{ duration: 0.6, ease: EASE }} /></div>
         <ol className="ac-phases">
-          {ids.map((id, n) => {
-            const a = cfg.actions[id], state = n < i ? 'done' : n === i ? 'now' : '';
+          {acts.map((a, n) => {
+            const state = n < i ? 'done' : n === i ? 'now' : '';
             return (
-              <li key={id} className={state} style={{ '--c': a.color }}>
+              <li key={a.id} className={state} style={{ '--c': a.color }}>
                 <span className="ac-ph-i">{state === 'done' ? <Icon d={P.check} size={12} sw={3.2} /> : state === 'now' ? <i className="spin" /> : n + 1}</span>
                 <span className="ac-ph-t"><b>{a.title}{state === 'done' && <><em className="cf-res">{a.result}</em><em className="ac-ok">{SK(a.val)}</em></>}</b>
                   {state && (<ul className="ac-ex">{a.exec.map((t, k) => { const d = state === 'done' || k < ln, nw = state === 'now' && k === ln; return (
@@ -477,7 +714,7 @@ function Exec({ cfg, ms, ids, onDone, A }) {
 }
 
 /* ---- 6b. sell-through recompute: re-run the forecast on the final stock positions, style-color by style-color ---- */
-function Recompute({ cfg, ids, onDone }) {
+function Recompute({ cfg, arg, onDone }) {
   const { S, D } = useApp();
   const rows = useMemo(() => D.approvedPlans().map((p) => ({ id: p.id, name: p.n1, from: p.from, est: est2(p)[1], to: p.to, conf: p.conf })).sort((x, y) => (y.to - y.from) - (x.to - x.from)), []); // eslint-disable-line
   const N = rows.length;
@@ -489,7 +726,7 @@ function Recompute({ cfg, ids, onDone }) {
   }, [t]); // eslint-disable-line
   const fin = t > N + 1;
   const resolved = Math.max(0, Math.min(t - 1, N)), shown = rows.slice(0, resolved), cur = t >= 1 && t <= N ? rows[t - 1] : null;
-  const st = S.final ? S.final.st : cfg.metricsFor(ids).st;
+  const st = S.final ? S.final.st : (arg && arg.st) || 0;
   const hi = rows.filter((r) => r.conf === 'High').length;
   const vs = rows.reduce((a, r) => a + (r.to - r.est), 0) / (N || 1);
   const lo = Math.floor(Math.min(...rows.map((r) => r.from)) - 1), top = Math.ceil(Math.max(...rows.map((r) => Math.max(r.to, r.est))) + 1), span = top - lo || 1;
@@ -547,14 +784,13 @@ function Recompute({ cfg, ids, onDone }) {
     </Row>
   );
 }
-const fmtU = (n) => Math.round(n).toLocaleString('en-US');
 
 /* ---- 7. outcome: headline KPIs, where the value came from, what comes next ---- */
-function Done({ cfg, ms, ids, go }) {
-  const sm = cfg.summary(ids), tot = sm.out.reduce((t, o) => t + o.val, 0) || 1;
+function Done({ cfg, ms, arg, go }) {
+  const sm = cfg.summary(arg), tot = sm.out.reduce((t, o) => t + o.val, 0) || 1;
   return (
     <Row ms={ms} full>
-      <Html as="div" html={typeof cfg.intro.done === 'function' ? cfg.intro.done(ids) : cfg.intro.done} />
+      <Html as="div" html={typeof cfg.intro.done === 'function' ? cfg.intro.done(arg) : cfg.intro.done} />
       <motion.div className="dn" {...rise(0.12)}>
         <div className="ac-done-h">
           <span className="ok">
@@ -583,10 +819,11 @@ function Done({ cfg, ms, ids, go }) {
 
 /* ================================================================== */
 const STAGES = ['Analysis', 'Scenarios', 'Compare', 'Decide', 'Execute', 'Outcome'];
-function Stepper({ at }) {
+const STAGES_IRIS = ['Analysis', 'Scenario', 'Styles', 'Execute', 'Outcome'];
+function Stepper({ at, stages }) {
   return (
     <nav className="ac-steps" aria-label="Progress">
-      {STAGES.map((s, i) => (
+      {stages.map((s, i) => (
         <span key={s} className={`${i < at ? 'done' : ''}${i === at ? ' on' : ''}`} aria-current={i === at ? 'step' : undefined}>
           {i === at && <motion.i layoutId="ac-pill" className="ac-sp" transition={{ type: 'spring', stiffness: 420, damping: 34 }} />}
           <b>{i < at ? <Icon d={P.check} size={10} sw={3.6} /> : i + 1}</b><em>{s}</em>
@@ -606,6 +843,14 @@ export default function AgentChat({ kind, onBack }) {
   const [busy, setBusy] = useState(null);
   const [phase, setPhase] = useState('ready');
   const [acts, setActs] = useState([]);
+  const iris = !ms;
+  const [scn, setScn] = useState(cfg.rec ? cfg.rec.id : null);
+  const applicable = (id) => (iris ? new Set(cfg.evaluate(cfg.scenarios.find((x) => x.id === id).acts).views.filter((v) => v.applies).map((v) => v.id)) : new Set());
+  const [picked, setPicked] = useState(() => applicable(cfg.rec ? cfg.rec.id : null));
+  const [fStyle, setFStyle] = useState('all');
+  const [fLever, setFLever] = useState('all');
+  const [open, setOpen] = useState(() => new Set());
+  const [touched, setTouched] = useState(false);
   const [asked, setAsked] = useState([]);
   const [text, setText] = useState('');
   const idn = useRef(1), th = useRef(null);
@@ -613,9 +858,10 @@ export default function AgentChat({ kind, onBack }) {
   const later = (kindOf, fn, ms2 = 900, label) => { setBusy({ kind: kindOf, label }); setTimeout(() => { setBusy(null); fn(); }, ms2); };
   const cur = (id) => cfg.scenarios.find((s) => s.id === id);
   const secs = useRef(((cfg.phases.reduce((a, x) => a + x.steps.length, 0) * STEP_MS + 650) / 1000).toFixed(1));
+  const res = useMemo(() => (iris ? cfg.evaluate(cur(scn).acts, picked) : null), [scn, picked]); // eslint-disable-line
   const lastCompare = [...log].reverse().find((e) => e.type === 'compare');
   const stage = phase === 'done' ? 'done' : phase === 'exec' ? 'exec' : phase === 'confirm' ? 'confirm' : lastCompare ? 'compare' : 'ready';
-  const at = !ready ? 0 : phase === 'done' ? 5 : phase === 'exec' ? 4 : phase === 'confirm' ? 3 : lastCompare ? 2 : 1;
+  const at = iris ? (!ready ? 0 : phase === 'done' ? 4 : phase === 'exec' ? 3 : touched ? 2 : 1) : (!ready ? 0 : phase === 'done' ? 5 : phase === 'exec' ? 4 : phase === 'confirm' ? 3 : lastCompare ? 2 : 1);
   const ctx = { scenarios: cfg.scenarios, compared: lastCompare ? lastCompare.ids : null };
 
   /* bring the newest block to the top of the view */
@@ -643,11 +889,21 @@ export default function AgentChat({ kind, onBack }) {
     later('dots', () => push({ type: 'iris', html: cfg.intro.back }), 500);
     setTimeout(() => { const el = th.current && th.current.querySelector('.ac-scen'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 1100);
   };
+  /* Iris: choose the scenario, narrow to a style-color, approve exactly what is selected */
+  const chooseScn = (id) => { setScn(id); setFStyle('all'); setFLever('all'); setPicked(applicable(id)); };
+  const setStyle = (id) => { setFStyle(id); setTouched(true); const app = applicable(scn); setPicked(id === 'all' ? app : new Set([...app].filter((x) => x === id))); };
+  const useScenario = (id) => { chooseScn(id); setTimeout(() => { const el = th.current && th.current.querySelector('.oc'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 200); };
+  const approve = () => {
+    const list = cfg.actionsFor(res), n = res.styles.on;
+    push({ type: 'user', text: `Approve ${n} style-color${n === 1 ? '' : 's'} · Scenario ${scn}` });
+    setPhase('exec');
+    later('dots', () => push({ type: 'exec', acts: list, arg: res }), 500);
+  };
   const exec = () => {
     const ids = effective(cfg, acts);
     push({ type: 'user', text: `${ms ? 'Confirm and send' : 'Confirm and execute'} ${ids.length} action${ids.length === 1 ? '' : 's'}` });
     setPhase('exec');
-    later('dots', () => push({ type: 'exec', ids }), 500);
+    later('dots', () => push({ type: 'exec', acts: ids.map((id) => cfg.actions[id]), arg: ids }), 500);
   };
   const ask = (input) => {
     if (busy) return;
@@ -678,7 +934,7 @@ export default function AgentChat({ kind, onBack }) {
       <header className="ac-head">
         <button className="ac-back" onClick={onBack}><Icon d="M15 6l-6 6 6 6" size={16} sw={2.2} />Back</button>
         <nav className="ac-crumb" aria-label="Breadcrumb"><b>{cfg.brand}</b><Icon d={P.chev} size={13} sw={2.2} /><span>{cfg.crumb}</span></nav>
-        <Stepper at={at} />
+        <Stepper at={at} stages={iris ? STAGES_IRIS : STAGES} />
         <span className="ac-ctx">{cfg.ctx}</span>
       </header>
       <div className="ac-thread" ref={th}>
@@ -686,17 +942,24 @@ export default function AgentChat({ kind, onBack }) {
           <div className="ac-date">Today</div>
           <User><Html as="div" html={cfg.query} /></User>
           <Analysis cfg={cfg} ms={ms} onDone={() => setReady(true)} done={ready} secs={secs.current} />
-          {ready && <Insights cfg={cfg} ms={ms} />}
-          {ready && <Scenarios cfg={cfg} sel={sel} toggle={toggle} view={view} setView={setView} disabled={phase !== 'ready'} onCompare={compare} onProceed={proceed} />}
+          {ready && (
+            <Insights cfg={cfg} ms={ms}>
+              <Scenarios cfg={cfg} sel={sel} toggle={toggle} view={view} setView={setView} disabled={phase !== 'ready'} onCompare={compare} onProceed={proceed} iris={iris} chosen={iris ? scn : null} onChoose={iris && phase === 'ready' ? chooseScn : null} />
+              {iris && res && (
+                <>
+                  <Outcome cfg={cfg} scn={scn} res={res} />
+                  <StyleTable cfg={cfg} res={res} picked={picked} setPicked={setPicked} fStyle={fStyle} setStyle={setStyle} fLever={fLever} setFLever={setFLever} open={open} setOpen={setOpen} onApprove={approve} locked={phase !== 'ready'} touch={() => setTouched(true)} scn={scn} />
+                </>)}
+            </Insights>)}
           {log.map((e) => {
             if (e.type === 'user') return <User key={e.id}>{e.text}</User>;
             if (e.type === 'iris') return <Row key={e.id} ms={ms}><Html as="div" html={e.html} /></Row>;
             if (e.type === 'qa') return <Answer key={e.id} ans={e.ans} at={e.at} ms={ms} cfg={cfg} ctx={ctx} asked={asked} onAsk={ask} onBack={jump} />;
-            if (e.type === 'compare') return <Compare key={e.id} cfg={cfg} ids={e.ids} ms={ms} onProceed={proceed} locked={phase !== 'ready'} />;
+            if (e.type === 'compare') return <Compare key={e.id} cfg={cfg} ids={e.ids} ms={ms} onProceed={iris ? useScenario : proceed} locked={phase !== 'ready'} />;
             if (e.type === 'confirm') return <Confirm key={e.id} cfg={cfg} ms={ms} s={cur(e.sid)} acts={acts} setActs={setActs} live={phase === 'confirm' && lastConfirm && lastConfirm.id === e.id && !e.dead} onExec={exec} onBack={back} />;
-            if (e.type === 'exec') return <Exec key={e.id} cfg={cfg} ms={ms} ids={e.ids} A={A} onDone={() => { if (cfg.recompute && cfg.needsRecompute(e.ids)) push({ type: 'recompute', ids: e.ids }); else { push({ type: 'done', ids: e.ids }); setPhase('done'); } }} />;
-            if (e.type === 'recompute') return <Recompute key={e.id} cfg={cfg} ids={e.ids} onDone={() => { push({ type: 'done', ids: e.ids }); setPhase('done'); }} />;
-            if (e.type === 'done') return <Done key={e.id} cfg={cfg} ms={ms} ids={e.ids} go={go} />;
+            if (e.type === 'exec') return <Exec key={e.id} cfg={cfg} ms={ms} acts={e.acts} arg={e.arg} A={A} onDone={() => { if (cfg.recompute && cfg.needsRecompute(e.arg)) push({ type: 'recompute', arg: e.arg }); else { push({ type: 'done', arg: e.arg }); setPhase('done'); } }} />;
+            if (e.type === 'recompute') return <Recompute key={e.id} cfg={cfg} arg={e.arg} onDone={() => { push({ type: 'done', arg: e.arg }); setPhase('done'); }} />;
+            if (e.type === 'done') return <Done key={e.id} cfg={cfg} ms={ms} arg={e.arg} go={go} />;
             return null;
           })}
           {busy !== null && <Thinking ms={ms} kind={busy.kind} label={busy.label} />}

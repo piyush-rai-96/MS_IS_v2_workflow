@@ -10,6 +10,9 @@
    - DATE EXTENSION    a slice of the MD-aware plans' net, carved out of that action so the parts add up to the total.
    - STORES / UNITS    J[plan].s1 (stock in existing stores), .s2 (new-store allocations), .t (transfers), .dc (held at the DC).
    - OVERFLOWS         CAPACITY drives every capacity warning and redirect in both flows.
+   - PRIMARY LEVER     per style: on-hand WOS above the weeks left to its markdown gives store-to-store, below gives MD-aware plan
+                       (lower Min on Low-ROS stores, raise WOS on High-ROS stores). ROS below RULES.rosThreshold is Low, above is High.
+   - STYLE VALUE       a style's net (PLANS[].net) = its primary lever + store extension (if any) + date extension slice (if any).
    ====================================================================================================== */
 
 /* ------------------------------------------------------------------ portfolio and calendar */
@@ -122,6 +125,33 @@ export const SPEC_S2S = { harbor: 1.4, ridge: 1.2, cedar: 1.5, dune: 0.9 };
 /* the full plan: every allocation plan with store extension plus every transfer. Derived, never typed. */
 export const SPEC_MAX = Math.round((Object.values(SPEC_NO).reduce((a, x) => a + x, 0) + Object.values(SPEC_EXT).reduce((a, x) => a + x[0], 0) + Object.values(SPEC_S2S).reduce((a, x) => a + x, 0)) * 10) / 10;
 
+/* ------------------------------------------------------------------ style-color inputs for the recommendation table */
+/* planId: the MD-aware allocation plan (MDA-) or store-to-store batch (S2S-) that Iris creates for the style-color.
+   ROS is units per store per week. Stores below RULES.rosThreshold are Low-ROS, above it High-ROS.
+   wos: on-hand weeks of supply today. min: [before, after] store minimum (units) set on Low-ROS stores.
+   wosTarget: [before, after] weeks-of-supply target set on High-ROS stores. Styles that get store-to-store need neither. */
+export const RULES = { rosThreshold: 1 };
+export const STYLES = {
+  atlas:    { sku: 'SC-4101', planId: 'MDA-2601', category: 'Outerwear', type: 'Seasonal', wos: 1.6, ros: { low: { stores: 5, ros: 0.5 }, high: { stores: 4, ros: 1.9 } }, min: [12, 6], wosTarget: [4, 5] },
+  harbor:   { sku: 'SC-4118', planId: 'S2S-2601', category: 'Outerwear', type: 'Core',     wos: 4.6, ros: { low: { stores: 3, ros: 0.6 }, high: { stores: 3, ros: 2.0 } } },
+  meridian: { sku: 'SC-4125', planId: 'MDA-2602', category: 'Outerwear', type: 'Seasonal', wos: 2.4, ros: { low: { stores: 4, ros: 0.7 }, high: { stores: 3, ros: 1.6 } }, min: [10, 5], wosTarget: [3, 4] },
+  alpine:   { sku: 'SC-4132', planId: 'MDA-2603', category: 'Outerwear', type: 'Core',     wos: 2.6, ros: { low: { stores: 6, ros: 0.6 }, high: { stores: 4, ros: 1.7 } }, min: [12, 4], wosTarget: [4, 5] },
+  coastal:  { sku: 'SC-4139', planId: 'MDA-2604', category: 'Outerwear', type: 'Core',     wos: 3.2, ros: { low: { stores: 5, ros: 0.8 }, high: { stores: 5, ros: 1.5 } }, min: [14, 8], wosTarget: [4, 5] },
+  trail:    { sku: 'SC-4146', planId: 'MDA-2605', category: 'Knitwear',  type: 'Core',     wos: 3.4, ros: { low: { stores: 4, ros: 0.6 }, high: { stores: 3, ros: 1.4 } }, min: [8, 4],  wosTarget: [3, 4] },
+  ridge:    { sku: 'SC-4153', planId: 'S2S-2602', category: 'Outerwear', type: 'Seasonal', wos: 4.2, ros: { low: { stores: 3, ros: 0.5 }, high: { stores: 3, ros: 2.0 } } },
+  birch:    { sku: 'SC-4160', planId: 'MDA-2606', category: 'Knitwear',  type: 'Seasonal', wos: 2.2, ros: { low: { stores: 5, ros: 0.7 }, high: { stores: 3, ros: 1.8 } }, min: [10, 4], wosTarget: [4, 5] },
+  summit:   { sku: 'SC-4167', planId: 'MDA-2607', category: 'Outerwear', type: 'Seasonal', wos: 3.3, ros: { low: { stores: 4, ros: 0.5 }, high: { stores: 4, ros: 1.6 } }, min: [12, 6], wosTarget: [4, 5] },
+  cedar:    { sku: 'SC-4174', planId: 'S2S-2603', category: 'Shirts',    type: 'Core',     wos: 5.0, ros: { low: { stores: 3, ros: 0.4 }, high: { stores: 2, ros: 1.9 } } },
+  dune:     { sku: 'SC-4181', planId: 'S2S-2604', category: 'Outerwear', type: 'Seasonal', wos: 6.1, ros: { low: { stores: 3, ros: 0.4 }, high: { stores: 2, ros: 1.9 } } },
+};
+/* colour name to swatch, for the style-color column */
+export const SWATCH = { Black: '#1F2937', Camel: '#C19A6B', Navy: '#1E3A8A', Slate: '#64748B', Olive: '#6B705C', Oat: '#E4D8BF', Charcoal: '#374151', Ivory: '#F3EEDD', Rust: '#B7410E', Brown: '#7B4B2A', Sand: '#D6C3A1' };
+
+/* weeks between today and a markdown date ("14 Dec"), and the primary lever the rule picks */
+const dayNum = (md) => parseInt(md, 10);
+export const weeksLeft = (md) => (dayNum(md) - PORTFOLIO.today.day) / 7;
+export const leverOf = (id) => { const p = PLANS.find((x) => x.id === id); return STYLES[id].wos > weeksLeft(p.md) ? 's2s' : 'cons'; };
+
 /* ------------------------------------------------------------------ rules that decide what the chat recommends */
 /* markdown date extension: which style-colors qualify, how the lift is projected, how much is realised on its own */
 export const DATE_EXTENSION = {
@@ -157,8 +187,8 @@ export const MS_SCENARIOS = {
 /* ------------------------------------------------------------------ action copy (titles, systems, steps shown while it runs) */
 /* {tokens} are filled from the computed numbers */
 export const ACTION_COPY = {
-  aa: { title: 'MD-aware allocation plans', short: 'MD-aware plans', sys: 'InventorySmart', method: ['Lower mins at low-ROS stores', 'Prioritize high-ROS stores', 'Hold stock at the DC'],
-    exec: ['Creating MD-aware allocation plans', 'Updating store minimums and DC holds', 'Recomputing demand at the markdown date'] },
+  aa: { title: 'MD-aware allocation plans', short: 'MD-aware plans', sys: 'InventorySmart', method: ['Lower Min at Low-ROS stores', 'Raise WOS at High-ROS stores', 'Hold stock at the DC'],
+    exec: ['Setting Min and WOS on {n} styles', 'Updating store minimums and DC holds', 'Recomputing demand at the markdown date'] },
   ext: { title: 'Store extension', short: 'Store extension', sys: 'InventorySmart', exec: ['Adding {stores} stores to the plans', 'Sending first allocations to the new stores'] },
   s2s: { title: 'Store-to-store transfers', short: 'Transfers', sys: 'InventorySmart', exec: ['Creating {transfers} transfer orders', 'Updating store stock positions'] },
   md: { title: 'Markdown date extension', short: 'Date extension', sys: 'MarkSmart', exec: ['Preparing {n} date requests', 'Checking season-end and calendar limits', 'Sending to MarkSmart for approval'] },
@@ -197,5 +227,18 @@ export function checkDemoData() {
   dx.forEach((p) => { if (!(dayOf(p.rev.split(' · ')[0]) > dayOf(p.md))) issues.push(`${p.id}: proposed date ${p.rev} is not later than ${p.md}`); });
   IRIS_SCENARIOS.forEach((s) => s.acts.forEach((a) => { if (!['aa', 'ext', 's2s', 'md', 'mdo'].includes(a)) issues.push(`Scenario ${s.id} uses unknown action ${a}`); }));
   if (DATE_EXTENSION.horizonDays <= 0) issues.push('DATE_EXTENSION.horizonDays must be above zero');
+  PLANS.forEach((p) => {
+    const s = STYLES[p.id];
+    if (!s) { issues.push(`STYLES is missing ${p.id}`); return; }
+    if (!(s.ros.low.ros < RULES.rosThreshold)) issues.push(`${p.id}: Low-ROS stores must sell below ${RULES.rosThreshold} a week`);
+    if (!(s.ros.high.ros > RULES.rosThreshold)) issues.push(`${p.id}: High-ROS stores must sell above ${RULES.rosThreshold} a week`);
+    if (!SWATCH[p.n2]) issues.push(`SWATCH is missing the colour ${p.n2}`);
+    const lever = leverOf(p.id), alloc = NOEXT.includes(p.id) ? SPEC_NO[p.id] : WITHEXT.includes(p.id) ? SPEC_EXT[p.id][1] : 0, s2sV = SPEC_S2S[p.id] || 0, ext = WITHEXT.includes(p.id) ? SPEC_EXT[p.id][0] - SPEC_EXT[p.id][1] : 0;
+    if (lever === 's2s' && !(J[p.id].t.length && s2sV > 0)) issues.push(`${p.id}: rule picks store-to-store (WOS ${s.wos} > ${weeksLeft(p.md).toFixed(1)} weeks left) but it has no transfers`);
+    if (lever === 'cons' && !(alloc > 0 && s.min && s.wosTarget)) issues.push(`${p.id}: rule picks the MD-aware plan (WOS ${s.wos} < ${weeksLeft(p.md).toFixed(1)} weeks left) but it has no plan value, min or wosTarget`);
+    if (s.min && !(s.min[1] < s.min[0])) issues.push(`${p.id}: min should go down on Low-ROS stores`);
+    if (s.wosTarget && !(s.wosTarget[1] > s.wosTarget[0])) issues.push(`${p.id}: wosTarget should go up on High-ROS stores`);
+    if (Math.abs(alloc + s2sV + ext - p.net) > 0.05) issues.push(`${p.id}: plan value ${alloc.toFixed(1)} + transfers ${s2sV.toFixed(1)} + extension ${ext.toFixed(1)} does not equal net ${p.net}`);
+  });
   return issues;
 }
