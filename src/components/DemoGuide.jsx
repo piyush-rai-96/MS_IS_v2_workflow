@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useApp } from '../store.jsx';
-import { cartSummary } from '../data.js';
+import { cartSummary, SPEC_MAX } from '../data.js';
 import { EASE, Icon, P } from './ui.jsx';
 
 export const DEMO_STEPS = [
@@ -42,7 +42,7 @@ function progress(S, D) {
 function cueFor(S, D) {
   const R = D.relState(), sd = D.sndStage();
   if (S.step === 1) {
-    if ((S.hi || 1) < 4) return { label: 'Click “Unlock +$38.4K Net Benefit” to open the alert', find: () => document.querySelector('.as-card.mp .as-cta') };
+    if ((S.hi || 1) < 4) return { label: `Click “Unlock +$${SPEC_MAX.toFixed(1)}K Net Benefit” to open the alert`, find: () => document.querySelector('.as-card.mp .as-cta') };
     return { label: 'Follow the progress of what you finalized', find: () => btn('Review remaining') || btn('View progress') };
   }
   if (S.step === 2) {

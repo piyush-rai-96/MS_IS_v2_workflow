@@ -1,6 +1,7 @@
 import { motion } from 'framer-motion';
 import { useApp } from '../store.jsx';
-import { anyReleased, committedNet, unreleasedGroups, COL1, COL2, COL3, PLANS, J, fmt, k, s2sCount, s2sNet, sum, s2sRows } from '../data.js';
+import { anyReleased, committedNet, unreleasedGroups, COL1, COL2, COL3, PLANS, J, fmt, k, s2sCount, s2sNet, sum, s2sRows, SPEC_MAX, PORTFOLIO } from '../data.js';
+import { STYLE_COLORS_TOTAL, DAYS_TO_FIRST, PLANS_READY, DATE_EXTENSION_PLANS } from '../demoData.js';
 import { Btn, EASE, Icon, Num, P, Pill } from '../components/ui.jsx';
 import { Composer } from '../components/Chat.jsx';
 import AlertShell from '../components/AlertShell.jsx';
@@ -29,14 +30,14 @@ function L1Card() {
 
   return (
     <div className="as-wrap" data-card="l1">
-      <AlertShell cls="mp" num="01" tag="Markdown Prevention" tagIcon={P.tag} status={S.mdReq && !S.ids.length ? `${S.mdReq.ids.length} date requests sent to MarkSmart` : life ? status[0] : 'First MD in 13 days'} statusCls={S.mdReq && !S.ids.length ? 'blue' : life ? status[1] : 'warn'}
+      <AlertShell cls="mp" num="01" tag="Markdown Prevention" tagIcon={P.tag} status={S.mdReq && !S.ids.length ? `${S.mdReq.ids.length} date requests sent to MarkSmart` : life ? status[0] : `First MD in ${DAYS_TO_FIRST} days`} statusCls={S.mdReq && !S.ids.length ? 'blue' : life ? status[1] : 'warn'}
         title="Protect Full-Price Selling" sub="Markdowns land soon. Act now."
-        lead="<b>12 style-colors</b> go on markdown over the next 6 weeks"
-        metrics={[['Projected net benefit', '+$38.4K', 'good'], ['Sell-through', '54% → 61%'], ['Plans ready', '9'], ['Date extensions', String(PLANS.filter((p) => p.conf === 'High' && p.dec === 'delay').length)]]}
-        callout={`<b>${PLANS.filter((p) => p.conf === 'High' && p.dec === 'delay').length} style-colors</b> can still end up in excess. Iris recommends extending their markdown dates.`}
+        lead={`<b>${STYLE_COLORS_TOTAL} style-colors</b> go on markdown over the next ${PORTFOLIO.horizonWeeks} weeks`}
+        metrics={[['Projected net benefit', `+$${SPEC_MAX.toFixed(1)}K`, 'good'], ['Sell-through', `${PORTFOLIO.baseST}% → ${PORTFOLIO.baseST + PORTFOLIO.fullLiftPts}%`], ['Plans ready', String(PLANS_READY)], ['Date extensions', String(DATE_EXTENSION_PLANS.length)]]}
+        callout={`<b>${DATE_EXTENSION_PLANS.length} style-colors</b> can still end up in excess. Iris recommends extending their markdown dates.`}
         footer="Iris · Prepared 12 min ago"
         links={!life && <span className="as-links"><button onClick={A.snooze}>Snooze</button><span>·</span><button onClick={A.dismiss}>Dismiss</button></span>}
-        cta={life ? (partial ? 'Review remaining plans' : 'Follow the release') : 'Unlock +$38.4K Net Benefit'}
+        cta={life ? (partial ? 'Review remaining plans' : 'Follow the release') : `Unlock +$${SPEC_MAX.toFixed(1)}K Net Benefit`}
         onCta={() => (life ? (partial ? A.reviewRemaining() : A.go(lstep)) : setAgent('iris'))}
         extra={life && partial ? <button className="as-sec" onClick={() => A.go(lstep)}>View progress</button> : null} />
       {S.disOpen && (

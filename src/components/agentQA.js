@@ -44,7 +44,7 @@ const pairBuild = (kind) => (ctx) => {
 const pairEntry = (kind) => ({ id: 'pair', q: (ctx) => { const [a, b] = sorted(ctx.compared.map((id) => ctx.scenarios.find((s) => s.id === id))); return kind === 'ms' ? `What does Scenario ${a.id} give me over Scenario ${b.id} in margin and sell-through, and how much more excess stock does it leave to re-check?` : `What do I get from Scenario ${a.id} over Scenario ${b.id} in margin and sell-through, and what extra forecast risk comes with it?`; }, show: (ctx) => ctx.compared && ctx.compared.length > 1, build: pairBuild(kind) });
 
 /* ------------------------------------------------------------------ Iris */
-export function irisQA({ A, full, tr, aaExt, scenarios, rec, top, timeline, gate, exItems, xt }) {
+export function irisQA({ A, full, tr, aaExt, scenarios, rec, top, timeline, gate, exItems, xt, base, down, capacity }) {
   const second = sorted(scenarios)[1];
   const other = rec.id === top.id ? (second || rec) : top;
   const keep = Math.round((rec.m.net / top.m.net) * 100);
@@ -74,14 +74,14 @@ export function irisQA({ A, full, tr, aaExt, scenarios, rec, top, timeline, gate
     { id: 'newstores', q: `How reliable is the ${SK(A.ext.val)} from the ${aaExt.stores} new stores, given they have no sales history, and what happens if they underperform?`, keys: /new store|exten|eligib/,
       build: () => ({
         head: `Store extension adds ${SK(A.ext.val)} across ${aaExt.stores} new stores, at medium confidence.`,
-        table: { rows: [['New stores', String(aaExt.stores)], ['Style-colors', '5'], ['Net benefit as planned', SK(A.ext.val)], ['If they sell 30% below forecast', SK(A.ext.val * 0.7)], ['Share of the full benefit', Math.round((A.ext.val / full.net) * 100) + '%']] },
-        points: ['New stores have no sales history, so demand is estimated from similar stores.', `If they sell 30% below forecast, the benefit drops by about ${SK(A.ext.val * 0.3)}.`, 'Skipping them leaves the plans and transfers unchanged.'],
+        table: { rows: [['New stores', String(aaExt.stores)], ['Style-colors', '5'], ['Net benefit as planned', SK(A.ext.val)], [`If they sell ${Math.round(down * 100)}% below forecast`, SK(A.ext.val * (1 - down))], ['Share of the full benefit', Math.round((A.ext.val / full.net) * 100) + '%']] },
+        points: ['New stores have no sales history, so demand is estimated from similar stores.', `If they sell ${Math.round(down * 100)}% below forecast, the benefit drops by about ${SK(A.ext.val * down)}.`, 'Skipping them leaves the plans and transfers unchanged.'],
         follow: ['why', 'capacity'],
       }) },
     { id: 'capacity', q: 'Which plans overflow store capacity, by how many units, and where does the extra stock go?', keys: /alpine|atlas|capacity|flag|overflow/,
       build: () => ({
         head: 'Two plans overflow a store. Both are redirected and still pass the profit gate.',
-        table: { head: ['Style-color', 'Overflow', 'Redirected to'], rows: [['Alpine Fleece Vest', '12 units · Store 0213', 'Store 0098'], ['Atlas Quilted Jacket', '18 units · Store 0087', 'Store 0114']] },
+        table: { head: ['Style-color', 'Overflow', 'Redirected to'], rows: capacity.map((c) => [c.title, `${c.units} units · Store ${c.store}`, `Store ${c.to}`]) },
         points: ['Redirects apply only when the MD-aware plans run.'],
         follow: ['transfers'],
       }) },
@@ -94,7 +94,7 @@ export function irisQA({ A, full, tr, aaExt, scenarios, rec, top, timeline, gate
       }) },
     { id: 'nothing', q: `If I take no action, how much margin do I lose, and how many style-colors hit markdown on each date?`, keys: /nothing|wait|ignore/,
       build: () => ({
-        head: 'Sell-through stays near 54% when the first markdown lands.',
+        head: `Sell-through stays near ${base}% when the first markdown lands.`,
         table: { head: ['Markdown date', 'Style-colors'], rows: [['Net margin at risk', K1(full.net)], ...timeline.map(([d, n]) => [d, `${n} style-color${n > 1 ? 's' : ''}`])] },
         points: [`Markdowns land ${timeline.map(([d, n]) => `${d} (${n})`).join(', ')}.`, 'Fast-selling stores run short while slower stores hold the stock.'],
         follow: ['why'],

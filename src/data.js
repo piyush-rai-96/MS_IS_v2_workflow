@@ -1,70 +1,14 @@
 import { ANSWERS, ALIAS_Q } from './report.js';
-/* Static data + pure helpers for the Iris markdown loop. All values are illustrative. */
+import { PLANS, DEFAULT_SEL, J, ECON, ECON_DEFAULT, SIMN, AAS, STDM, STDR, RSN, NOEXT, WITHEXT, S2SIDS, SPEC_NO, SPEC_EXT, SPEC_S2S, SPEC_MAX, PORTFOLIO, CAPACITY, STANDARD } from './demoData.js';
+export { PLANS, DEFAULT_SEL, J, ECON, ECON_DEFAULT, SIMN, AAS, STDM, STDR, RSN, NOEXT, WITHEXT, S2SIDS, SPEC_NO, SPEC_EXT, SPEC_S2S, SPEC_MAX };
+export { PORTFOLIO, CAPACITY, STANDARD };
+/* Pure helpers for the Iris markdown loop. The raw tables live in demoData.js (edit data there). All values are illustrative. */
 
-export const PLANS = [
-  { id: 'atlas', n1: 'Atlas Quilted Jacket', n2: 'Black', md: '14 Dec', units: 0, net: 5.5, warn: 'Store 0087 is over capacity by 18 units. Next best: Store 0114.', alt: 'Redirect 18 units to Store 0114', from: 52, to: 59.2, conf: 'High', rec: 'Delay markdown', dec: 'delay', orig: '14 Dec · 40%', rev: '28 Dec · 40%', own: true, next: 'Replenish at full price', nx: 'good',
-    gains: [['0142', '2.4', '+120'], ['0087', '2.1', '+95'], ['0211', '1.8', '+80']], cuts: [['0305', '0.4', 'min 4 → 0'], ['0118', '0.6', 'min 3 → 1']] },
-  { id: 'harbor', n1: 'Harbor Wool Coat', n2: 'Camel', md: '14 Dec', units: 0, net: 4.4, warn: null, from: 55, to: 61.2, conf: 'High', rec: 'Delay markdown', dec: 'delay', orig: '14 Dec · 30%', rev: '21 Dec · 30%', own: true, next: 'Replenish at full price', nx: 'good',
-    gains: [['0098', '2.6', '+110'], ['0176', '2.0', '+90'], ['0044', '1.7', '+70']], cuts: [['0261', '0.5', 'min 4 → 1'], ['0132', '0.7', 'min 3 → 1']] },
-  { id: 'meridian', n1: 'Meridian Puffer', n2: 'Navy', md: '21 Dec', units: 0, net: 2.8, warn: null, from: 53.5, to: 59.3, conf: 'Medium', rec: 'Reduce depth', dec: 'depth', orig: '21 Dec · 40%', rev: '21 Dec · 30%', own: true, next: 'Re-plan, check excess', nx: 'warn',
-    gains: [['0142', '2.2', '+70'], ['0310', '1.9', '+60']], cuts: [['0305', '0.3', '−80'], ['0221', '0.5', '−50']] },
-  { id: 'alpine', n1: 'Alpine Fleece Vest', n2: 'Slate', md: '21 Dec', units: 0, net: 2.7, warn: 'Store 0213 is over capacity by 12 units. Next best: Store 0098.', alt: 'Redirect 12 units to Store 0098', from: 54.5, to: 60.3, conf: 'Medium', rec: 'Reduce depth', dec: 'depth', orig: '21 Dec · 35%', rev: '21 Dec · 25%', own: true, next: 'Re-plan, check excess', nx: 'warn',
-    gains: [['0213', '2.0', '+80'], ['0098', '1.8', '+60'], ['0176', '1.6', '+50']], cuts: [['0118', '0.5', 'min 3 → 0'], ['0407', '0.6', 'min 3 → 1']] },
-  { id: 'coastal', n1: 'Coastal Rain Parka', n2: 'Olive', md: '28 Dec', units: 0, net: 4.0, warn: null, from: 56, to: 61.2, conf: 'High', rec: 'Delay markdown', dec: 'keep', orig: '28 Dec · 30%', rev: '28 Dec · 30%', own: true, next: 'No change', nx: 'none',
-    gains: [['0054', '2.3', '+100'], ['0187', '1.9', '+85']], cuts: [['0392', '0.4', 'min 4 → 0'], ['0075', '0.6', 'min 3 → 1']] },
-  { id: 'trail', n1: 'Trail Knit Cardigan', n2: 'Oat', md: '28 Dec', units: 0, net: 1.7, warn: null, from: 53, to: 58.8, conf: 'Medium', rec: 'Reduce depth', dec: 'depth', orig: '28 Dec · 30%', rev: '28 Dec · 25%', own: true, next: 'Re-plan, check excess', nx: 'warn',
-    gains: [['0054', '2.0', '+50'], ['0187', '1.7', '+40']], cuts: [['0392', '0.4', '−45'], ['0075', '0.5', '−35']] },
-  { id: 'ridge', n1: 'Ridge Down Vest', n2: 'Charcoal', md: '14 Dec', units: 0, net: 6.0, warn: null, from: 54, to: 60.6, conf: 'High', rec: 'Delay markdown', dec: 'delay', orig: '14 Dec · 40%', rev: '28 Dec · 40%', own: false, next: 'Hold until approved', nx: 'none',
-    gains: [['0142', '2.5', '+180'], ['0211', '2.0', '+150'], ['0087', '1.8', '+120']], cuts: [['0305', '0.5', 'min 5 → 1'], ['0118', '0.6', 'min 4 → 1']] },
-  { id: 'birch', n1: 'Birch Shawl Cardigan', n2: 'Ivory', md: '21 Dec', units: 0, net: 4.6, warn: null, from: 53, to: 59.0, conf: 'Medium', rec: 'Reduce depth', dec: 'depth', orig: '21 Dec · 35%', rev: '21 Dec · 25%', own: true, next: 'Re-plan, check excess', nx: 'warn',
-    gains: [['0098', '2.1', '+140'], ['0176', '1.9', '+110']], cuts: [['0261', '0.4', 'min 4 → 0'], ['0132', '0.6', 'min 3 → 1']] },
-  { id: 'summit', n1: 'Summit Anorak', n2: 'Rust', md: '28 Dec', units: 0, net: 4.3, warn: null, from: 53, to: 59.0, conf: 'Medium', rec: 'Reduce depth', dec: 'cancel', orig: '28 Dec · 30%', rev: 'Cancelled', own: true, next: 'Restore standard plan', nx: 'info',
-    gains: [['0211', '2.2', '+130'], ['0054', '1.8', '+100']], cuts: [['0392', '0.3', 'min 4 → 0'], ['0407', '0.5', 'min 3 → 1']] },
-  { id: 'cedar', n1: 'Cedar Corduroy Overshirt', n2: 'Brown', md: '21 Dec', units: 0, net: 1.5, warn: null, s2sOnly: true, from: 50, to: 57.5, conf: 'Medium', rec: 'Reduce depth', dec: 'depth', orig: '21 Dec · 40%', rev: '21 Dec · 30%', own: true, next: 'Re-plan, check excess', nx: 'warn',
-    gains: [['0054', '2.0', '+50'], ['0187', '1.8', '+70']], cuts: [['0392', '0.4', '−50'], ['0075', '0.5', '−40']] },
-  { id: 'dune', n1: 'Dune Sherpa Jacket', n2: 'Sand', md: '28 Dec', units: 0, net: 0.9, warn: null, s2sOnly: true, from: 49, to: 56.0, conf: 'Medium', rec: 'Reduce depth', dec: 'depth', orig: '28 Dec · 30%', rev: '28 Dec · 25%', own: true, next: 'Re-plan, check excess', nx: 'warn',
-    gains: [['0310', '1.9', '+60'], ['0142', '2.1', '+30']], cuts: [['0221', '0.5', '−40'], ['0305', '0.3', '−50']] },
-];
 
 export const DEC = { delay: ['Delay', 'p-blu'], depth: ['Reduce depth', 'p-pur'], keep: ['Keep as is', 'p-gry'], cancel: ['Cancel', 'p-tea'] };
 export const NX = { good: 'var(--grn)', warn: '#D97706', none: 'var(--gry)', info: 'var(--primary)' };
-export const DEFAULT_SEL = { atlas: 1, harbor: 1, meridian: 1, alpine: 0, coastal: 1, trail: 0, ridge: 1, birch: 1, summit: 1 };
 export const STEPS = ['Home', 'Markdown alert', 'Review plans', 'Release', 'Sent to MarkSmart', 'MarkSmart review', 'Owner approval', 'Iris reads v4'];
 
-export const J = {
-  harbor: { s1: 760, dc: 60, s2: [], t: [['0261', '0098', 40], ['0132', '0176', 30]] },
-  coastal: { s1: 640, dc: 90, s2: [], t: [] },
-  trail: { s1: 330, dc: 0, s2: [], t: [] },
-  alpine: { s1: 460, dc: 30, s2: [], t: [] },
-  atlas: { s1: 400, dc: 70, s2: [['0412', '1.9', '+50'], ['0419', '1.7', '+30']], t: [] },
-  ridge: { s1: 520, dc: 60, s2: [['0450', '1.8', '+90']], t: [['0305', '0142', 50], ['0118', '0211', 30]] },
-  birch: { s1: 430, dc: 20, s2: [['0455', '1.8', '+80']], t: [] },
-  summit: { s1: 380, dc: 0, s2: [['0470', '1.5', '+70']], t: [] },
-  meridian: { s1: 210, dc: 0, s2: [['0431', '1.6', '+50']], t: [] },
-  cedar: { s1: 0, dc: 0, s2: [], t: [['0392', '0054', 50], ['0075', '0187', 40], ['0392', '0187', 30]] },
-  dune: { s1: 0, dc: 0, s2: [], t: [['0221', '0310', 40], ['0305', '0142', 30], ['0187', '0310', 20]] },
-};
-export const ECON = { meridian: [14.8, 9.1, 3, 1.4], trail: [11.6, 7.4, 3, 1.2] };
-export const ECON_DEFAULT = [14.2, 8.6, 3, 1.3];
-export const SIMN = { atlas: 'Atlas Quilted Jacket · Charcoal', alpine: 'Alpine Fleece Vest · Moss', ridge: 'Ridge Down Vest · Navy', birch: 'Birch Shawl Cardigan · Sage', summit: 'Summit Anorak · Slate' };
-export const AAS = [['Auto Allocation 0412', ['atlas', 'harbor', 'alpine']], ['Auto Allocation 0413', ['coastal', 'ridge', 'birch']], ['Auto Allocation 0414', ['trail', 'summit', 'meridian']]];
-export const STDM = [[270, 30, 258, 22, 40, 41]];
-export const STDR = [
-  ['Slate Merino Polo · Heather', 'Low margin gain', 'Net margin gain after cost was below the client minimum, so standard allocation stays.', 'p-amb'],
-];
-export const RSN = {
-  atlas: ['Minimum full-price window', 'Needs 6 weeks. The Iris move gives 6 if the markdown starts 28 Dec.'],
-  harbor: ['Minimum full-price window', 'Needs 5 weeks. 21 Dec gives 5.'],
-  meridian: ['Depth floor and vendor margin', 'The updated sell-through supports 30% instead of 40% and keeps margin above the floor.'],
-  alpine: ['Depth floor and vendor margin', 'The updated sell-through supports 25%.'],
-  coastal: ['Season-end commitment', 'Strategy is tied to the 28 Dec season-end commitment, so no change.'],
-  trail: ['Depth floor and vendor margin', 'The updated sell-through supports 25%.'],
-  ridge: ['Minimum full-price window', 'A delay of 14 days passes the rule, but it crosses a promo event, so it goes to the owner.'],
-  birch: ['Depth floor and vendor margin', 'The updated sell-through supports 25%.'],
-  summit: ['Clearance threshold', 'The updated sell-through clears the threshold, so the markdown is no longer needed.'],
-  cedar: ['Depth floor and vendor margin', 'Transfers lift sell-through enough to support 30% instead of 40%.'],
-  dune: ['Depth floor and vendor margin', 'Transfers lift sell-through enough to support 25%.'],
-};
 export const COL1 = 'var(--primary)', COL2 = 'var(--pur-solid)', COL3 = '#0D9488';
 
 /* ---------- tiny helpers ---------- */
@@ -131,7 +75,7 @@ export function derive(S) {
     const jump = Math.round(((6 * pnSel) / pnAll) * 10) / 10, s2 = S.s2sOk !== false, sj = s2 ? 1 : 0, ms = sel.map(mx);
     const units = sum(sel, pu), stores = sum(ms, (m) => m.stM), dc = sum(ms, (m) => m.dcM);
     const stdU = STDM.reduce((a, r) => a + r[0], 0), stdS = STDM.reduce((a, r) => a + r[1], 0), stdD = STDM.reduce((a, r) => a + r[4], 0);
-    return { sel, held, jump, sj, units, stores, dc, stdU, stdS, stdD, net: pnSel + (s2 ? s2sNet() : 0), s2, end: Math.round(54 + jump + sj), ready: !!S.approved && S.s2sOk !== undefined && !!S.stdOk };
+    return { sel, held, jump, sj, units, stores, dc, stdU, stdS, stdD, net: pnSel + (s2 ? s2sNet() : 0), s2, end: Math.round(PORTFOLIO.baseST + jump + sj), ready: !!S.approved && S.s2sOk !== undefined && !!S.stdOk };
   };
   const relState = () => {
     const n = S.ids.length, t = S.t, tC = Math.ceil(1 + (n - 1) * 0.6) + 1, pr = Math.max(0, Math.min(1, (t - tC) / 12));
@@ -139,7 +83,7 @@ export function derive(S) {
   };
   const stAgg = () => {
     const ap = approvedPlans(), u = sum(ap, (p) => p.units) || 1;
-    return { ap, lift: S.final ? S.final.st - 54 : sum(ap, (p) => (p.to - p.from) * p.units) / u, vs: sum(ap, (p) => (p.to - est2(p)[1]) * p.units) / u, hi: ap.filter((p) => p.conf === 'High').length, units: S.batch ? S.batch.aa.units + S.batch.s2s.units : sum(ap, pu) };
+    return { ap, lift: S.final ? S.final.st - PORTFOLIO.baseST : sum(ap, (p) => (p.to - p.from) * p.units) / u, vs: sum(ap, (p) => (p.to - est2(p)[1]) * p.units) / u, hi: ap.filter((p) => p.conf === 'High').length, units: S.batch ? S.batch.aa.units + S.batch.s2s.units : sum(ap, pu) };
   };
   const topShare = () => { const a = PLANS.slice().sort((x, y) => pnet(y) - pnet(x)).slice(0, 3), t = sum(PLANS, pnet); return { n: a.map((p) => p.n1), pct: Math.round(sum(a, pnet) / t * 100) }; };
   return { inCart, inc, pu, pnet, selected, approvedPlans, ownerOK, warnState, mx, pf, stage, finalNums, relState, stAgg, topShare, sndStage: () => (S.snd === undefined ? 3 : S.snd) };
@@ -173,7 +117,6 @@ const BASE_ANSWERS = {
   'What changes in the next run?': 'I read strategy v4. Delayed styles get a longer full-price window and replenishment resumes within capacity. Depth cuts are checked for leftover excess. Cancelled markdowns go back to the standard allocation.',
   'Show original vs revised': "Atlas moves from 14 Dec to 28 Dec at 40% depth. Meridian keeps 21 Dec but goes from 40% to 30%. Summit's markdown is cancelled. The table shows every style-color.",
   'What if I wait a week?': 'The 14 Dec group loses the most. Stock released later has less time to land and sell before the markdown, so the benefit on Atlas, Harbor and Ridge shrinks first and the DC hold has less room to work. The 21 and 28 Dec plans can wait longer. If you need to wait, approve the 14 Dec group now and leave the rest.',
-  'Why are Atlas and Alpine flagged?': 'Both put more stock into one store than it can hold. <b>Atlas:</b> Store 0087 is over by 18 units, and Store 0156 is the next best fit. <b>Alpine:</b> Store 0213 is over by 12, next best Store 0098. These are soft limits. My pick is the redirect in both cases, because the next-best store has similar ROS and the overflow is small.',
   'How safe are the stores added?': 'They are the least proven part of the plan. These stores were not eligible and are not under markdown, so there is less sell history. I only added them where the style-color has healthy ROS and the store has room, at the minimum viable quantity. Treat them as medium confidence, and untick any in the review.',
   'What happens when I finalize?': 'Stock for the approved plans is released and committed, transfer orders are created for approved transfers, and ST% is recomputed on the finalized positions only. Then MarkSmart is alerted with a recommendation for each plan. You follow all of it in the release tracker.',
   'Can I undo this?': 'Until you finalize, yes: every decision on this page can still change. After release, stock is committed. You could still pause a style-color in MarkSmart, but the allocation itself does not roll back.',
@@ -230,9 +173,6 @@ export const secDone = (S, id) => (id === 'plans' ? !!S.approved : id === 's2s' 
 export const secLab = (S, id) => (id === 's2s' && S.s2sOk === false ? 'Rejected' : id === 'std' ? 'Confirmed' : 'Approved');
 
 /* ---------- partial-release cart ---------- */
-export const NOEXT = ['harbor', 'coastal', 'alpine', 'trail'];
-export const WITHEXT = ['atlas', 'ridge', 'birch', 'summit', 'meridian'];
-export const S2SIDS = ['harbor', 'ridge', 'cedar', 'dune'];
 export const hasExt = (p) => J[p.id].s2.length > 0;
 export const planUnits = (p, mode) => J[p.id].s1 + (mode === 'with' ? u2(p) : 0);
 export const planNet = (p, mode) => (NOEXT.includes(p.id) ? SPEC_NO[p.id] : WITHEXT.includes(p.id) ? SPEC_EXT[p.id][mode === 'with' ? 0 : 1] : 0);
@@ -244,10 +184,6 @@ export const f1 = (x) => Math.round(x * 10) / 10;
 export const TRACKS = { noExt: { ids: NOEXT, name: 'Existing-store plans', unit: 'styles' }, withExt: { ids: WITHEXT, name: 'Store-extension plans', unit: 'styles' }, s2s: { ids: S2SIDS, name: 'Store transfers', unit: 'transfers' } };
 export const TR = { noExt: [NOEXT, 0], withExt: [WITHEXT, 1], s2s: [S2SIDS, 2] };
 const modeOf = (S, p, t) => (t === 'withExt' ? extMode(S, p) : 'without');
-export const SPEC_NO = { harbor: 3.0, coastal: 4.0, trail: 1.7, alpine: 2.7 };
-export const SPEC_EXT = { atlas: [5.5, 4.2], ridge: [4.8, 3.9], birch: [4.6, 4.0], summit: [4.3, 3.9], meridian: [2.8, 2.4] };
-export const SPEC_S2S = { harbor: 1.4, ridge: 1.2, cedar: 1.5, dune: 0.9 };
-export const SPEC_MAX = 38.4;
 export const itemVal = (S, t, id) => (t === 'noExt' ? SPEC_NO[id] : t === 'withExt' ? SPEC_EXT[id][S && S.cart.extMode[id] === 'without' ? 1 : 0] : SPEC_S2S[id]);
 export const trackMax = (t) => sum(TRACKS[t].ids, (id) => itemVal(null, t, id));
 
@@ -286,7 +222,7 @@ export function cartSummary(S) {
   void aaFull; void all;
   const nA = NOEXT.filter((id) => c.noExt[id]).length, nB = WITHEXT.filter((id) => c.withExt[id]).length, nC = S2SIDS.filter((id) => c.s2s[id]).length;
   const unique = all.length; void nA; void nB; void nC;
-  const st = 54 + (7 * (sum(NOEXT.filter((id) => c.noExt[id]), (id) => SPEC_NO[id]) + sum(WITHEXT.filter((id) => c.withExt[id]), (id) => itemVal(S, 'withExt', id)) + sum(S2SIDS.filter((id) => c.s2s[id]), (id) => itemVal(S, 's2s', id)))) / SPEC_MAX;
+  const st = PORTFOLIO.baseST + (PORTFOLIO.fullLiftPts * (sum(NOEXT.filter((id) => c.noExt[id]), (id) => SPEC_NO[id]) + sum(WITHEXT.filter((id) => c.withExt[id]), (id) => itemVal(S, 'withExt', id)) + sum(S2SIDS.filter((id) => c.s2s[id]), (id) => itemVal(S, 's2s', id)))) / SPEC_MAX;
   return { sNo, sWith, sS, net, max, transfers, allT, stores, plans, units, st, unique, batchIds, any: sNo.length + sWith.length + sS.length > 0 };
 }
 export function heldGroups(S) {
@@ -353,7 +289,9 @@ export function applyCart(n, type, arg) {
   ids.forEach((id) => { if (lock(id)) return; c[track][id] = what === 'clean' ? id !== 'alpine' : true; if (what === 'allWith') c.extMode[id] = 'with'; if (what === 'allWithout') c.extMode[id] = 'without'; });
 }
 BASE_ANSWERS['What if I skip store extension?'] = 'You keep the rebalance inside existing stores and give up the lift from stores added. Extension carries the least sell history, so skipping it is the safer call where confidence is medium. Toggle it per style-color on the right.';
-BASE_ANSWERS['Why hold Alpine?'] = 'Alpine puts 12 more units into Store 0213 than it can hold. Holding it keeps the other three clean while you decide whether to redirect to Store 0098 or override.';
+const capOf = (id) => CAPACITY.find((c) => c.planId === id);
+BASE_ANSWERS['Why are Atlas and Alpine flagged?'] = `Both put more stock into one store than it can hold. <b>Atlas:</b> Store ${capOf('atlas').store} is over by ${capOf('atlas').units} units, and Store ${capOf('atlas').redirectTo} is the next best fit. <b>Alpine:</b> Store ${capOf('alpine').store} is over by ${capOf('alpine').units}, next best Store ${capOf('alpine').redirectTo}. These are soft limits. My pick is the redirect in both cases, because the next-best store has similar ROS and the overflow is small.`;
+BASE_ANSWERS['Why hold Alpine?'] = `Alpine puts ${capOf('alpine').units} more units into Store ${capOf('alpine').store} than it can hold. Holding it keeps the other three clean while you decide whether to redirect to Store ${capOf('alpine').redirectTo} or override.`;
 
 export function sameSel(S, type) {
   const n = structuredClone(S); applyCart(n, type);

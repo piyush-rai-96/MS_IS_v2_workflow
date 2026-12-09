@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { planUnits } from './data.js';
+import { planUnits, CAPACITY } from './data.js';
 import { FULL_Q, ACTION_Q, ACTION_LEAD, OPEN_Q, OPEN_A, SCEN, MSA } from './report.js';
 import { AAS, NOEXT, WITHEXT, S2SIDS, ORD, PLANS, TR, TRACKS, PRESETS, answer, applyCart, recommend, effST, heldGroups, committedNet, cartSummary, itemVal, trackMax, planNet, derive, fresh, fmt, k, nameOf, s2sCount, s2sNet, s2sRows, sum, u3, byId, trackStatus } from './data.js';
 
@@ -18,8 +18,9 @@ function buildCard(S2, kind, title, lead, note) {
     return { t, name: GNAME[t], on: ids.length > 0, full: ids.length === TRACKS[t].ids.length, val: sum(ids, (id) => itemVal(S2, t, id)), max: trackMax(t) };
   });
   const watch = [];
-  if (S2.cart.noExt.alpine) watch.push('Alpine Fleece Vest is 12 units over capacity at Store 0213');
-  if (S2.cart.withExt.atlas) watch.push('Atlas Quilted Jacket is 18 units over capacity at Store 0087');
+  const capLine = (id) => { const c = CAPACITY.find((x) => x.planId === id); return `${nameOf(id)} is ${c.units} units over capacity at Store ${c.store}`; };
+  if (S2.cart.noExt.alpine) watch.push(capLine('alpine'));
+  if (S2.cart.withExt.atlas) watch.push(capLine('atlas'));
   return { kind, title, lead, note, segs, watch, unique: sm.unique, net: sm.net, max: sm.max, st: sm.st };
 }
 

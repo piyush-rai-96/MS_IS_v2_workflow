@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useApp } from '../store.jsx';
-import { DEC, PLANS, RSN, SPEC_MAX, f1, sum } from '../data.js';
+import { DEC, PLANS, RSN, SPEC_MAX, PORTFOLIO, f1, sum } from '../data.js';
 import { Bar, Btn, Check, DateChip, EASE, Icon, Num, P, Panel, Pill, Scroll, Th, Tr, UserMsg } from '../components/ui.jsx';
 import { RichAnswer, downloadStoreLevel } from '../components/AnswerCards.jsx';
 import AlertShell from '../components/AlertShell.jsx';
@@ -77,7 +77,7 @@ function useStats() {
   const { S, D } = useApp();
   const st = D.stAgg(), ap = st.ap;
   const cnt = { delay: 0, depth: 0, keep: 0, cancel: 0 }; ap.forEach((p) => { cnt[p.dec] += 1; });
-  return { ap, st, base: 54.0, upd: S.mdReq && !(S.ids && S.ids.length) ? 54 + (7 * S.mdReq.val) / SPEC_MAX : S.final ? S.final.st : 54 + st.lift, cnt, diff: ap.filter((p) => !agrees(p)) };
+  return { ap, st, base: PORTFOLIO.baseST, upd: S.mdReq && !(S.ids && S.ids.length) ? PORTFOLIO.baseST + (PORTFOLIO.fullLiftPts * S.mdReq.val) / SPEC_MAX : S.final ? S.final.st : PORTFOLIO.baseST + st.lift, cnt, diff: ap.filter((p) => !agrees(p)) };
 }
 
 /* ================= chat ================= */

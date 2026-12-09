@@ -5,7 +5,9 @@ import './agentTheme.css';
 import { useApp } from '../store.jsx';
 import { EASE, Html, Icon, Num, P } from './ui.jsx';
 import { SK, irisCfg, msCfg } from './agentConfigs.js';
-import { est2 } from '../data.js';
+import { est2, PORTFOLIO } from '../data.js';
+
+const BASE = PORTFOLIO.baseST;
 
 /* One full-screen conversation for the whole journey: analysis, scenarios, comparison, decision, execution, outcome.
    No canvas, no side panel. Every step is a card in the same thread. */
@@ -251,7 +253,7 @@ function Compare({ cfg, ids, ms, onProceed, locked }) {
     const k = kp(s, r.k), w = win(r).includes(s.id);
     let val = k.text, viz = null, sub = r.sub ? r.sub(s) : null;
     if (r.t === 'stack') { val = SK(s.m.net); viz = <div className="cx-stack">{s.acts.map((id, n) => <motion.u key={id} style={{ background: cfg.actions[id].color }} initial={{ width: 0 }} animate={{ width: `${(cfg.actions[id].val / maxNet) * 100}%` }} transition={{ duration: 0.9, ease: EASE, delay: 0.3 + n * 0.1 + i * 0.06 }} />)}</div>; }
-    if (r.t === 'range') { viz = <div className="cx-track"><motion.i initial={{ width: 0 }} animate={{ width: `${((s.m.st - 54) / (maxSt - 54 || 1)) * 100}%` }} transition={{ duration: 0.9, ease: EASE, delay: 0.35 + i * 0.06 }} /></div>; sub = `+${(s.m.st - 54).toFixed(1)} pts`; }
+    if (r.t === 'range') { viz = <div className="cx-track"><motion.i initial={{ width: 0 }} animate={{ width: `${((s.m.st - BASE) / (maxSt - BASE || 1)) * 100}%` }} transition={{ duration: 0.9, ease: EASE, delay: 0.35 + i * 0.06 }} /></div>; sub = `+${(s.m.st - BASE).toFixed(1)} pts`; }
     if (r.t === 'dot') val = <><i className={`cx-dot r${s.risk[1]}`} />{k.text}</>;
     if (r.t === 'count') val = <span className={s.m.excess ? 'amb' : 'grn'}>{k.text}<em> {r.unit}</em></span>;
     return (<div key={r.l} className="cx-m"><div className="cx-ml"><span>{r.l}</span>{w && <u>Best</u>}</div><b className="cx-v">{val}</b>{viz}{sub && <small>{sub}</small>}</div>);
@@ -535,7 +537,7 @@ function Recompute({ cfg, ids, onDone }) {
         {fin && (
           <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, ease: EASE }} className="rc-sum">
             <div className="rc-k">
-              <div className="good"><small>Avg sell-through</small><b><Count c={{ v: st, from: 54, f: (v) => `54% → ${v.toFixed(1)}%` }} /></b><span>+{(st - 54).toFixed(1)} pts on final stock</span></div>
+              <div className="good"><small>Avg sell-through</small><b><Count c={{ v: st, from: BASE, f: (v) => `${BASE}% → ${v.toFixed(1)}%` }} /></b><span>+{(st - BASE).toFixed(1)} pts on final stock</span></div>
               <div><small>Vs plan-time estimate</small><b>{vs >= 0 ? '+' : '−'}{Math.abs(vs).toFixed(1)} pts</b><span>average across style-colors</span></div>
               <div><small>High confidence</small><b>{hi} <em>of {N}</em></b><span>{N - hi} medium</span></div>
             </div>
