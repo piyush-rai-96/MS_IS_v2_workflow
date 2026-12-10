@@ -5,7 +5,7 @@
    Recommendation rule (REC_RULE): the highest-net scenario, unless a lower-risk scenario keeps enough of its net. */
 import { applyCart, cartSummary, fresh, PLANS, SPEC_MAX, NOEXT, WITHEXT, S2SIDS, J, byId, eco, extLift, planNet, s2sNetOf, s2sRows } from '../data.js';
 import { irisQA, msQA } from './agentQA.js';
-import { PORTFOLIO, CAPACITY, DATE_EXTENSION, STORE_EXTENSION, REC_RULE, IRIS_SCENARIOS, MS_SCENARIOS, ACTION_COPY, fill, STYLE_COLORS_TOTAL, FIRST_MARKDOWN, DAYS_TO_FIRST, DATE_EXTENSION_PLANS, STANDARD, RULES } from '../demoData.js';
+import { PORTFOLIO, CAPACITY, DATE_EXTENSION, STORE_EXTENSION, REC_RULE, IRIS_SCENARIOS, MS_SCENARIOS, ACTION_COPY, fill, STYLE_COLORS_TOTAL, FIRST_MARKDOWN, DAYS_TO_FIRST, DATE_EXTENSION_PLANS, STANDARD, RULES, STYLES, SWATCH } from '../demoData.js';
 import { buildRows, evaluateRows } from '../styleModel.js';
 
 const BASE = PORTFOLIO.baseST, LIFT = PORTFOLIO.fullLiftPts, TOT = STYLE_COLORS_TOTAL, WK = PORTFOLIO.horizonWeeks;
@@ -32,17 +32,19 @@ function pickRec(sc) {
 const ev = (code) => { const n = fresh(); applyCart(n, 'combo:' + code); return cartSummary(n); };
 export const irisCombo = (ids) => (ids.includes('aa') ? (ids.includes('ext') ? 'AB' : 'Ab') : '') + (ids.includes('s2s') ? 'C' : '');
 
-export function irisCfg() {
-  const rows = buildRows();
+export function irisCfg(ids = null) {
+  const allRows = buildRows();
+  const rows = ids ? allRows.filter((r) => ids.has(r.id)) : allRows;
+  const plans = rows.map((r) => r.p), TOTN = ids ? rows.length : TOT;
   const FULLACTS = ['aa', 'ext', 's2s', 'md'];
   const evalActs = (acts, picked) => evaluateRows(rows, acts, picked || null);
-  const full = evalActs(FULLACTS), lvl = full.byLever, TOTR = rows.length;
+  const full = evalActs(FULLACTS), lvl = full.byLever, TOTR = rows.length, fullAll = evaluateRows(allRows, FULLACTS, null);
   const nCons = rows.filter((r) => r.lever === 'cons').length, nS2s = TOTR - nCons;
   const HALF = DATE_EXTENSION.standaloneFactor;
   /* excess watch: style-colors that can still end up in excess at their markdown date, where a later date gives stock more time to sell */
   const exItems = rows.filter((r) => r.dx).map((r) => r.dx);
   const xt = { n: exItems.length, risk: exItems.reduce((a, r) => a + r.risk, 0), dc: exItems.reduce((a, r) => a + r.dc, 0), extra: exItems.reduce((a, r) => a + r.extra, 0), val: exItems.reduce((a, r) => a + r.val, 0) };
-  const e0 = exItems[0].e0, e1 = exItems[0].e1;
+  const e0 = (exItems[0] || {}).e0, e1 = (exItems[0] || {}).e1;
   const dateWhy = (rel) => [`Forecast confidence is High on all ${xt.n}.`, `Sell-through is still climbing into the date: ${exItems.map((r) => r.rate.toFixed(2)).join(', ')} pts a day.`, rel ? `${fmtN(xt.dc)} units held at the DC are released to stores once the date moves.` : 'No DC stock is released without the MD-aware plans, so only about half of the lift is realised.', `Each extra unit sells at full price: $${e0.toFixed(1)} margin instead of $${e1.toFixed(1)} at markdown, +$${(e0 - e1).toFixed(1)} a unit.`];
   const A = {
     aa: { id: 'aa', title: ACTION_COPY.aa.title, short: ACTION_COPY.aa.short, sys: ACTION_COPY.aa.sys, val: lvl.aa.val, color: COLORS[0], desc: `Set Min and WOS on ${lvl.aa.styles} styles where stock will keep arriving`, note: '' },
@@ -55,10 +57,22 @@ export function irisCfg() {
   const mean = (l) => l.reduce((a, x) => a + x, 0) / (l.length || 1);
   const trs = rows.filter((r) => r.lever === 's2s').flatMap((r) => r.moves);
   const gate = { a: ['Margin after transfer cost', mean(trs.map((x) => x.nm))], b: ['Source markdown margin', mean(trs.map((x) => x.src))] };
-  const il = [...PLANS].sort((a, b) => (b.to - b.from) - (a.to - a.from)).slice(0, 5);
+  const il = [...plans].sort((a, b) => (b.to - b.from) - (a.to - a.from)).slice(0, 5);
   const ilo = Math.floor(Math.min(...il.map((p) => p.from)) - 1), ihi = Math.ceil(Math.max(...il.map((p) => p.to)) + 1);
   const defs = IRIS_SCENARIOS;
   const maxNet = full.net;
+  const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+  const changesOf = (m) => {
+    const on = m.views.filter((v) => v.on), sum = (l, f) => l.reduce((a, x) => a + f(x), 0);
+    const cons = on.filter((v) => v.baseOn && v.r.lever === 'cons'), s2s = on.filter((v) => v.baseOn && v.r.lever === 's2s');
+    const ext = on.filter((v) => v.parts.ext > 0), md = on.filter((v) => v.parts.md > 0 || v.mdoOn);
+    const out = [];
+    if (cons.length) out.push({ id: 'aa', head: `Set Min and WOS on ${plural(cons.length, 'style-color')}`, sub: `Lower Min at ${sum(cons, (v) => v.r.ros.low.stores)} Low-ROS stores, raise WOS at ${sum(cons, (v) => v.r.ros.high.stores)} High-ROS stores`, val: m.byLever.aa.val, detail: cons.map((v) => [v.r.name, `Min ${v.r.min[0]} → ${v.r.min[1]} · WOS ${v.r.wosTarget[0]} → ${v.r.wosTarget[1]} wks`]) });
+    if (s2s.length) out.push({ id: 's2s', head: `Move ${fmtN(m.s2sUnits)} units in ${plural(m.transfers, 'transfer')}`, sub: `${plural(s2s.length, 'style-color')} that already have more stock than time, from Low-ROS to High-ROS stores`, val: m.byLever.s2s.val, detail: s2s.map((v) => [v.r.name, `${v.r.units.s2s} units · ${plural(v.r.moves.length, 'transfer')}`]) });
+    if (ext.length) out.push({ id: 'ext', head: `Extend to ${plural(m.newStores, 'new store')}`, sub: `${plural(ext.length, 'style-color')} added to stores that do not carry them yet`, val: m.byLever.ext.val, detail: ext.map((v) => [v.r.name, `+${plural(v.r.newStores, 'store')}`]) });
+    if (md.length) out.push({ id: m.byLever.md.styles ? 'md' : 'mdo', head: `Push ${plural(md.length, 'markdown date')} later`, sub: 'Needs MarkSmart approval from the pricing owner', val: m.byLever.md.val + m.byLever.mdo.val, detail: md.map((v) => [v.r.name, `${v.r.md} → ${v.r.dx.nd}`]) });
+    return out;
+  };
   const scenarios = defs.map((d) => {
     const m = { ...evalActs(d.acts) };
     m.unique = m.styles.on;
@@ -87,7 +101,7 @@ export function irisCfg() {
       { k: 'new', label: 'New stores', text: String(m.newStores), v: m.newStores, more: true },
       { k: 'tr', label: 'Transfers', text: String(m.transfers), v: m.transfers, more: true },
     ];
-    return { ...d, m, pros, cons, kpis, share: m.net / maxNet };
+    return { ...d, m, pros, cons, kpis, changes: changesOf(m), share: m.net / maxNet, none: m.styles.applicable === 0 };
   });
   const { rec, top } = pickRec(scenarios);
   scenarios.forEach((s) => { s.rec = s.id === rec.id; });
@@ -98,15 +112,15 @@ export function irisCfg() {
   /* what runs, for one approved selection */
   const actionsFor = (res) => {
     const b = res.byLever, out = [];
-    if (b.aa.styles) out.push({ id: 'aa', title: A.aa.title, short: A.aa.short, sys: A.aa.sys, val: b.aa.val, color: A.aa.color, result: `${b.aa.styles} styles · Min and WOS set`, exec: ACTION_COPY.aa.exec.map((x) => fill(x, { n: b.aa.styles })) });
-    if (b.s2s.styles) out.push({ id: 's2s', title: A.s2s.title, short: A.s2s.short, sys: A.s2s.sys, val: b.s2s.val, color: A.s2s.color, result: `${res.transfers} orders · ${fmtN(res.s2sUnits)} units`, exec: ACTION_COPY.s2s.exec.map((x) => fill(x, { transfers: res.transfers })) });
-    if (b.ext.styles) out.push({ id: 'ext', title: A.ext.title, short: A.ext.short, sys: A.ext.sys, val: b.ext.val, color: A.ext.color, result: `${res.newStores} stores · ${b.ext.styles} styles`, exec: ACTION_COPY.ext.exec.map((x) => fill(x, { stores: res.newStores })) });
-    [['md', b.md], ['mdo', b.mdo]].forEach(([id, l]) => { if (l.styles) out.push({ id, title: A.md.title, short: A.md.short, sys: A.md.sys, val: l.val, color: A.md.color, pending: true, result: `${l.styles} requests · pending approval`, exec: ACTION_COPY.md.exec.map((x) => fill(x, { n: l.styles })) }); });
+    if (b.aa.styles) out.push({ id: 'aa', title: A.aa.title, short: A.aa.short, sys: A.aa.sys, val: b.aa.val, color: A.aa.color, result: `${plural(b.aa.styles, 'style-color')} · Min and WOS set`, exec: ACTION_COPY.aa.exec.map((x) => fill(x, { n: b.aa.styles })) });
+    if (b.s2s.styles) out.push({ id: 's2s', title: A.s2s.title, short: A.s2s.short, sys: A.s2s.sys, val: b.s2s.val, color: A.s2s.color, result: `${plural(res.transfers, 'order')} · ${fmtN(res.s2sUnits)} units`, exec: ACTION_COPY.s2s.exec.map((x) => fill(x, { transfers: res.transfers })) });
+    if (b.ext.styles) out.push({ id: 'ext', title: A.ext.title, short: A.ext.short, sys: A.ext.sys, val: b.ext.val, color: A.ext.color, result: `${plural(res.newStores, 'store')} · ${plural(b.ext.styles, 'style-color')}`, exec: ACTION_COPY.ext.exec.map((x) => fill(x, { stores: res.newStores })) });
+    [['md', b.md], ['mdo', b.mdo]].forEach(([id, l]) => { if (l.styles) out.push({ id, title: A.md.title, short: A.md.short, sys: A.md.sys, val: l.val, color: A.md.color, pending: true, result: `${plural(l.styles, 'request')} · pending approval`, exec: ACTION_COPY.md.exec.map((x) => fill(x, { n: l.styles })) }); });
     return out;
   };
   const depthRev = (p) => { const [d, x] = p.orig.split(' · '); return `${d} · ${Math.max(0, parseInt(x, 10) - 10)}%`; };
   const r1 = (x) => Math.round(x * 10) / 10;
-  const timelineAll = [...timeline(PLANS), ['Jan', STANDARD.length]];
+  const timelineAll = ids ? timeline(plans) : [...timeline(plans), ['Jan', STANDARD.length]];
   return {
     kind: 'iris', brand: 'Ask Iris', crumb: 'Protect Full-Price Selling', ctx: `${TOT} style-colors · first markdown ${FIRST_MARKDOWN}`,
     query: `<b>Protect full-price selling before the markdowns land.</b>${TOT} style-colors go on markdown from ${FIRST_MARKDOWN} and sell-through is ${BASE}%. Show me what is at risk, what I can do about it, and the scenarios to compare.`,
@@ -116,7 +130,7 @@ export function irisCfg() {
       { title: 'Building recommended actions', steps: ['Comparing weeks of supply with weeks left to markdown', 'Setting Min and WOS where allocation will trigger', 'Running the profit gate on every transfer', 'Checking MarkSmart strategy rules'], found: `${TOTR} styles assigned · ${CAPACITY.length} capacity overflows redirected` },
       { title: 'Modelling scenarios', steps: [`Combining the actions into ${defs.length} scenarios`, 'Re-running sell-through on the same stock'], found: `${defs.length} scenarios compared` },
     ],
-    lead: `<b>${TOT} style-colors</b> go on markdown from <b>${FIRST_MARKDOWN}</b> at <b>${BASE}%</b> sell-through. Each gets one primary fix: <b>${nCons}</b> need an MD-aware plan, <b>${nS2s}</b> need store-to-store. With the add-ons, that lifts sell-through to <b>${pct(full.st)}</b> and protects <b>${SK(full.net)}</b>.`,
+    lead: `I reviewed <b>${TOT} style-colors</b> going on markdown from <b>${FIRST_MARKDOWN}</b> across <b>${PORTFOLIO.stores} stores</b> and <b>${PORTFOLIO.dcs} DCs</b>: weeks of supply against weeks left, and rate of sale by store. Fast-selling stores are running short while slow stores hold the stock, which puts <b>${K1(full.net)}</b> of margin at risk. Each style-color gets one primary fix, and I modelled <b>${defs.length} scenarios</b>. I suggest <b>Scenario ${rec.id}</b>: ${rec.why} Choose the style-colors to evaluate, compare the scenarios, then approve.`,
     strip: [
       { l: 'Net margin at risk', c: { v: full.net, from: 0, f: kfmt }, sub: 'if stock stays put' },
       { l: 'Sell-through', c: { v: full.st, from: BASE, f: (v) => `${BASE}% → ${v.toFixed(1)}%` }, sub: 'reachable before markdown' },
@@ -124,25 +138,19 @@ export function irisCfg() {
       { l: 'Styles to fix', t: String(TOTR), sub: `${nCons} MD-aware · ${nS2s} store-to-store` },
     ],
     cards: [
-      { tone: 'blu', wide: true, title: 'Recommended actions', sub: 'Net benefit by action, full plan', actions: ['aa', 's2s', 'ext', 'md'].map((id) => ({ title: A[id].title, desc: A[id].desc, val: A[id].val, share: A[id].val / full.net, color: A[id].color, note: A[id].note })),
+      { tone: 'blu', wide: true, title: 'Recommended actions', story: `Each style-color gets one primary lever: <b>${nCons}</b> get an MD-aware plan that sets Min and WOS, and <b>${nS2s}</b> get store-to-store transfers. Store extension and a later markdown date are add-ons, applied only where a style qualifies.`, sub: 'Net benefit by action, full plan', actions: ['aa', 's2s', 'ext', 'md'].map((id) => ({ title: A[id].title, desc: A[id].desc, val: A[id].val, share: A[id].val / full.net, color: A[id].color, note: A[id].note })),
         insight: `MD-aware plans carry ${Math.round((A.aa.val / full.net) * 100)}% of the benefit, store-to-store ${Math.round((A.s2s.val / full.net) * 100)}%. Store extension and the date extension are add-ons.` },
-      { late: true, tone: 'red', title: 'Business risk', timeline: timelineAll, tlLabel: 'Style-colors going on markdown', bullets: [
-        '<b>Fast-selling stores run short</b> while slower stores hold the stock.',
-        `<b>${STANDARD.length} style-color${STANDARD.length > 1 ? 's' : ''}</b> ${STANDARD.length > 1 ? 'have' : 'has'} no stock to move and stay${STANDARD.length > 1 ? '' : 's'} on standard allocation.`],
-        insight: `${timeline(PLANS)[0][1]} of ${TOT} style-colors go on markdown first, on ${FIRST_MARKDOWN}.` },
-      { late: true, tone: 'grn', title: 'Key opportunities', sub: 'Sell-through lift by style-color', lifts: { items: il.map((p) => [p.n1, p.from, p.to]), lo: ilo, hi: ihi },
-        insight: `Largest lift: ${il[0].n1}, +${(il[0].to - il[0].from).toFixed(1)} pts.` },
-      { late: true, tone: 'amb', wide: true, title: 'Excess watch', sub: 'Where stock can still sell, push the markdown date',
-        excess: { tiles: [{ l: 'Style-colors at risk', v: String(xt.n), sub: 'high forecast confidence' }, { l: 'Unsold at markdown', v: fmtN(xt.risk), sub: 'units, after the allocation plans' }, { l: 'Held at the DC', v: fmtN(xt.dc), sub: 'units, released if the date moves' }], items: exItems,
-          rule: 'Qualifies when forecast confidence is High, the style-color is still selling up toward its markdown, and stock is held at the DC.' },
-        insight: `A later date puts about ${fmtN(xt.extra)} more units on sale at full price, worth ${SK(xt.val)}. It is counted in the ${SK(full.net)} and needs MarkSmart approval.` },
     ],
-    next: 'Pick a scenario, review the style-colors it applies to, then approve.',
+    next: 'All style-colors are selected. Narrow the selection below and every scenario, table and total updates. Then pick a scenario and approve.',
+    sel: { n: rows.length, total: allRows.length, stats: [['Full-plan benefit', SK(full.net), 'g'], ['Sell-through', `${BASE}% → ${full.st.toFixed(1)}%`]] },
     rows, actions: A, scenarios, rec, maxNet, evaluate: evalActs, actionsFor, dateWhy, xt,
     cmp: [
       { l: 'Net benefit', t: 'stack', k: 'net', dir: 'max', sub: (s) => `${fmtN(s.m.units)} units · ${s.m.stores} stores impacted${s.acts.includes('md') ? ` · ${xt.n} date extensions` : ''}` },
       { l: 'Sell-through', t: 'range', k: 'st', dir: 'max' },
       { l: 'Forecast risk', t: 'dot', k: 'risk', dir: 'min' },
+      { l: 'Style-colors acted on', k: 'sc' },
+      { l: 'Units moved', k: 'units' },
+      { l: 'Stores impacted', k: 'stores' },
     ],
     takeaway: (list) => {
       const o = [...list].sort((a, b) => b.m.net - a.m.net), a = o[0], b = o[1];
@@ -157,7 +165,7 @@ export function irisCfg() {
         out: out.map((o) => ({ title: o.title, text: o.result, val: o.val, color: o.color, pending: !!o.pending })),
         timeline: dateOnly ? [['Requests sent', 'done'], ['MarkSmart review', 'next'], ['Owner approval', 'next'], ['Strategy v4', 'next']] : [['Stock committed', 'done'], ['Sell-through recomputed', 'done'], ['MarkSmart alerted', 'next'], ['Owner approval', 'next'], ['Strategy v4', 'next']] };
     },
-    qa: irisQA({ A, full: { net: full.net }, tr: { transfers: full.transfers, units: full.s2sUnits, net: A.s2s.val }, aaExt: { stores: full.newStores }, scenarios, rec, top, timeline: timelineAll, gate: gate, exItems, xt, base: BASE, down: STORE_EXTENSION.downsideShare, capacity: CAPACITY.map((c) => ({ title: byId(c.planId).n1, units: c.units, store: c.store, to: c.redirectTo })), rowsInfo: { rows, nCons, nS2s, rosThreshold: RULES.rosThreshold } }),
+    qa: irisQA({ A, full: { net: full.net }, tr: { transfers: full.transfers, units: full.s2sUnits, net: A.s2s.val }, aaExt: { stores: full.newStores }, scenarios, rec, top, timeline: timelineAll, gate: gate, exItems, xt, base: BASE, down: STORE_EXTENSION.downsideShare, capacity: CAPACITY.map((c) => ({ title: byId(c.planId).n1, units: c.units, store: c.store, to: c.redirectTo })), rowsInfo: { rows: allRows, nCons: allRows.filter((r) => r.lever === 'cons').length, nS2s: allRows.filter((r) => r.lever === 's2s').length, rosThreshold: RULES.rosThreshold } }),
     intro: { compare: (l) => `<b>${l.map((s) => 'Scenario ' + s.id).join(' vs ')}</b>`, exec: 'Running in InventorySmart.', recompute: '<b>Stock is committed.</b> Recomputing sell-through on the final positions.', done: (res) => (res.byLever.aa.styles || res.byLever.s2s.styles ? '<b>Done.</b> Sell-through is recomputed.' : `<b>Done.</b> ${xt.n} date extension requests are with MarkSmart.`), back: 'Select another scenario above.' },
     recompute: true,
     needsRecompute: (res) => !!(res.byLever.aa.styles || res.byLever.s2s.styles),
@@ -167,11 +175,21 @@ export function irisCfg() {
         const r = v.r, p = r.p;
         if (r.lever === 'cons') (v.parts.ext > 0 ? withExt : noExt).push(r.id); else s2sIds.push(r.id);
         const mdOn = v.parts.md > 0, switched = p.dec === 'delay' && !mdOn;
-        eff[r.id] = { to: r1(v.to), dec: switched ? 'depth' : p.dec, rev: switched ? depthRev(p) : p.rev, rec: switched ? 'Reduce depth' : p.rec, gain: r1(v.to - r.from), inAA: r.lever === 'cons', s2s: r.lever === 's2s', mode: v.parts.ext > 0 ? 'with' : 'without' };
+        eff[r.id] = { net: Math.round(v.net * 100) / 100, to: r1(v.to), dec: switched ? 'depth' : p.dec, rev: switched ? depthRev(p) : p.rev, rec: switched ? 'Reduce depth' : p.rec, gain: r1(v.to - r.from), inAA: r.lever === 'cons', s2s: r.lever === 's2s', mode: v.parts.ext > 0 ? 'with' : 'without' };
       });
       const mdViews = res.views.filter((v) => v.on && (v.parts.md > 0 || v.mdoOn));
       const req = mdViews.length ? { kind: res.byLever.mdo.styles ? 'mdo' : 'md', ids: mdViews.map((v) => v.id), val: mdViews.reduce((a, v) => a + v.parts.md + v.mdo, 0), per: Object.fromEntries(mdViews.map((v) => [v.id, { val: v.parts.md + v.mdo, lift: v.r.dx.extraST * (v.mdoOn ? HALF : 1) }])) } : null;
-      if (on.length) A2.agentCommit({ cart: { noExt, withExt, s2s: s2sIds }, eff, st: res.st, net: res.net, req });
+      if (on.length) {
+        const b = res.byLever, items = [];
+        if (b.aa.styles) items.push({ name: 'MD-aware plans', detail: `${plural(b.aa.styles, 'style-color')} · Min and WOS set`, val: b.aa.val });
+        if (b.ext.styles) items.push({ name: 'Store extension', detail: `${plural(res.newStores, 'new store')}`, val: b.ext.val });
+        if (b.s2s.styles) items.push({ name: 'Store transfers', detail: `${plural(res.transfers, 'transfer')} · ${fmtN(res.s2sUnits)} units`, val: b.s2s.val });
+        if (b.md.styles + b.mdo.styles) items.push({ name: 'Date extension requests', detail: `${plural(b.md.styles + b.mdo.styles, 'style-color')} · sent to MarkSmart for approval`, val: b.md.val + b.mdo.val });
+        const HN = { aa: 'MD-aware plans', s2s: 'Store transfers', ext: 'Store extension' };
+        const held = ['aa', 's2s', 'ext'].map((l) => { const dv = fullAll.byLever[l].val - b[l].val, ds = fullAll.byLever[l].styles - b[l].styles; return dv > 0.005 && ds > 0 ? { name: HN[l], detail: `${ds} style-color${ds === 1 ? '' : 's'}`, val: dv } : null; }).filter(Boolean);
+        const parts = [b.aa.styles ? plural(b.aa.styles, 'MD-aware plan') : '', b.ext.styles ? 'the store extension' : '', b.s2s.styles ? 'the store transfers' : ''].filter(Boolean);
+        A2.agentCommit({ label: { text: parts.join(' + '), net: res.net }, held, cart: { noExt, withExt, s2s: s2sIds }, ids: on.map((v) => v.r.id), eff, st: res.st, net: res.net, req, items, batch: { aa: { n: b.aa.styles, units: res.units - res.s2sUnits }, s2s: { n: res.transfers, units: res.s2sUnits } } });
+      }
       else if (req) A2.agentMdReq(req);
     },
     finish: () => {},
@@ -188,18 +206,20 @@ const shift = (p) => {
   return [days ? `+${days} days` : '', pts ? `${pts < 0 ? '−' : '+'}${Math.abs(pts)} pts discount` : ''].filter(Boolean).join(' · ') || 'No change';
 };
 
-export function msCfg(D, S) {
-  const ap = D.approvedPlans();
+export function msCfg(D, S, only = null) {
+  const apAll = D.approvedPlans();
+  const ap = only ? apAll.filter((p) => p.dec === 'keep' || only.has(p.id)) : apAll;
+  const chgAll = apAll.filter((p) => p.dec !== 'keep');
   const req = S && S.mdReq ? S.mdReq : null, reqOnly = !!req && !(S.ids && S.ids.length);
   const base = BASE;
   const first = ap.map((p) => p.md).sort((x, y) => parseInt(x, 10) - parseInt(y, 10))[0];
   const chg = ap.filter((p) => p.dec !== 'keep');
   const net = (l) => l.reduce((a, p) => a + p.net, 0);
   const avg = (l) => (l.length ? l.reduce((a, p) => a + (p.to - p.from), 0) / l.length : 0);
-  const gain = (l) => l.reduce((a, p) => a + (p.to - p.from), 0) / ap.length;
+  const gain = (l) => l.reduce((a, p) => a + (p.to - p.from), 0) / apAll.length;
   /* the alert's number is what InventorySmart recomputed; scenarios scale it by how much of the recommended lift they apply */
   const iw = reqOnly ? base + (LIFT * req.val) / SPEC_MAX : S && S.final ? S.final.st : base + D.stAgg().lift;
-  const stOf = (l) => base + (iw - base) * (gain(l) / (gain(chg) || 1));
+  const stOf = (l) => base + (iw - base) * (gain(l) / (gain(chgAll) || 1));
   const grp = { delay: ap.filter((p) => p.dec === 'delay'), depth: ap.filter((p) => p.dec === 'depth'), cancel: ap.filter((p) => p.dec === 'cancel') };
   const types = Object.keys(grp).filter((t) => grp[t].length);
   /* three or more kinds of change: one action per kind. Fewer: one action per style-color, so there is always a real choice */
@@ -252,6 +272,11 @@ export function msCfg(D, S) {
       { k: 'net', label: 'Margin protected', text: SK(m.net), v: m.net, best: 'max' },
       { k: 'n', label: 'Style-colors changed', text: String(m.n), v: m.n },
       { k: 'ex', label: 'Excess to re-check', text: String(m.excess), v: m.excess, best: 'min' },
+      { k: 'lift', label: 'Avg lift per style-color', text: `+${(ps.length ? ps.reduce((a, p) => a + (p.to - p.from), 0) / ps.length : 0).toFixed(1)} pts`, v: ps.length ? ps.reduce((a, p) => a + (p.to - p.from), 0) / ps.length : 0, best: 'max' },
+      { k: 'dates', label: 'Markdown dates moved', text: String(ps.filter((p) => p.dec === 'delay').length), v: ps.filter((p) => p.dec === 'delay').length, more: true },
+      { k: 'depthc', label: 'Discount depth reduced', text: String(ps.filter((p) => p.dec === 'depth').length), v: ps.filter((p) => p.dec === 'depth').length, more: true },
+      { k: 'canc', label: 'Markdowns cancelled', text: String(ps.filter((p) => p.dec === 'cancel').length), v: ps.filter((p) => p.dec === 'cancel').length, more: true },
+      { k: 'appr', label: 'Owner approvals', text: String(d.acts.length), v: d.acts.length, more: true },
       { k: 'ver', label: 'Strategy version', text: 'v3 → v4', v: 0, more: true },
     ];
     const pc = {
@@ -286,7 +311,7 @@ export function msCfg(D, S) {
       { title: 'Building recommended actions', steps: ['Comparing delay, depth and cancel for each style-color', 'Pricing each option'], found: `${ids.length} action${ids.length === 1 ? '' : 's'} ready` },
       { title: 'Modelling scenarios', steps: [`Combining the actions into ${nS}`, 'Re-running sell-through for each'], found: `${nS} compared` },
     ],
-    lead: reqOnly ? `Iris sent <b>${ap.length} markdown date extension requests</b>. Applying all of them lifts sell-through to <b>${pct(iw)}</b> and protects <b>${SK(maxNet)}</b>.` : `<b>${ap.length} style-colors</b> finalized in InventorySmart lifted average sell-through to <b>${pct(iw)}</b>.${req ? ` <b>${req.ids.length}</b> of the proposals are date extension requests from Iris.` : ''} Applying every recommendation protects <b>${SK(maxNet)}</b>.`,
+    lead: reqOnly ? `Iris sent <b>${ap.length} markdown date extension requests</b>. Applying all of them lifts sell-through to <b>${pct(iw)}</b> and protects <b>${SK(maxNet)}</b>.` : `<b>${ap.length} style-colors</b> finalized in InventorySmart lifted average sell-through to <b>${pct(iw)}</b>.${req ? ` <b>${req.ids.length}</b> of the proposals are date extension requests from Iris.` : ''} Applying every recommendation protects <b>${SK(maxNet)}</b>.${ap.filter((p) => p.dec === 'keep').length ? ` ${ap.filter((p) => p.dec === 'keep').map((p) => p.n1).join(', ')} keep${ap.filter((p) => p.dec === 'keep').length === 1 ? 's' : ''} strategy v3, so ${ap.filter((p) => p.dec === 'keep').length === 1 ? 'its' : 'their'} ${SK(net(ap.filter((p) => p.dec === 'keep')))} stays with the allocation plan.` : ''}`,
     strip: [
       { l: 'Style-colors in alert', c: { v: ap.length, from: 0, f: (v) => String(Math.round(v)) }, sub: reqOnly ? 'date requests from Iris' : 'finalized in InventorySmart' },
       { l: 'Avg sell-through', c: { v: iw, from: base, f: (v) => `${pct(base)} → ${v.toFixed(1)}%` }, sub: 'on updated stock positions' },
@@ -294,20 +319,21 @@ export function msCfg(D, S) {
       { l: 'Actions ready', t: String(ids.length), sub: nS },
     ],
     cards: [
-      { tone: 'red', title: 'Markdown exposure', timeline: tl, tlLabel: 'Markdowns on the calendar',
-        bullets: [...(req ? [`<b>${req.ids.length} date extension requests</b> from Iris ${reqOnly ? 'make up this alert' : 'are included in the delay proposals'}.`] : []), ...(risky ? [`<b>${risky} proposal${risky > 1 ? 's' : ''} shrink the discount</b> and can leave excess to re-check.`] : []), '<b>Nothing is published</b> until the markdown owner approves.'],
-        insight: `${tl[0][1]} of ${ap.length} markdowns land first, on ${tl[0][0]}.` },
-      { tone: 'grn', title: 'Key opportunities', sub: 'Sell-through lift by style-color', lifts: { items: lifts.map((p) => [p.n1, p.from, p.to]), lo, hi },
-        insight: `Largest lift: ${lifts[0].n1}, +${(lifts[0].to - lifts[0].from).toFixed(1)} pts.` },
       { tone: 'blu', wide: true, title: 'Recommended actions', sub: 'Margin protected by action', actions: Object.values(A).map((a) => ({ title: a.title, desc: a.desc, val: a.val, share: a.val / maxNet, color: a.color })),
         insight: ids.length > 1 ? `${A[byVal[0]].short} is ${topShare}% of the margin.` : 'Passes every strategy rule.' },
     ],
     next: nSc > 1 ? 'Select one scenario to proceed, or two or more to compare.' : 'Select the scenario to proceed.',
     actions: A, combo: (a) => a.join('+'), scenarios, rec, maxNet,
+    fx: { rows: chgAll.map((p) => ({ id: p.id, name: p.n1, color: p.n2, sku: STYLES[p.id].sku, planId: STYLES[p.id].planId, swatch: SWATCH[p.n2], tag: [SHORT[p.dec], { delay: 'aa', depth: 's2s', cancel: 'cn' }[p.dec]], val: p.net })) },
+    sel: { n: chg.length, total: chgAll.length, stats: [['Margin available', SK(maxNet), 'g'], ['Sell-through', `${pct(base)} → ${pct(stOf(chg))}`]] },
     cmp: [
       { l: 'Margin protected', t: 'stack', k: 'net', dir: 'max', sub: (s) => `${s.m.n} style-colors changed` },
       { l: 'Sell-through', t: 'range', k: 'st', dir: 'max' },
       { l: 'Excess to re-check', t: 'count', k: 'ex', dir: 'min', unit: 'style-colors' },
+      { l: 'Avg lift per style-color', k: 'lift', dir: 'max' },
+      { l: 'Markdown dates moved', k: 'dates' },
+      { l: 'Discount depth reduced', k: 'depthc' },
+      { l: 'Owner approvals', k: 'appr' },
     ],
     takeaway: (list) => {
       const o = [...list].sort((a, b) => b.m.net - a.m.net), a = o[0], b = o[1];

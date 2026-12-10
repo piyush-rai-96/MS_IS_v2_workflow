@@ -201,7 +201,7 @@ export const STYLE_COLORS_TOTAL = PLANS.length + STANDARD.length;
 export const FIRST_MARKDOWN = PLANS.map((p) => p.md).sort((a, b) => dayOf(a) - dayOf(b))[0];
 export const DAYS_TO_FIRST = dayOf(FIRST_MARKDOWN) - PORTFOLIO.today.day;
 export const FULL_ST = PORTFOLIO.baseST + PORTFOLIO.fullLiftPts;
-export const PLANS_READY = PLANS.filter((p) => !p.s2sOnly).length;
+export const PLANS_READY = PLANS.length;
 export const DATE_EXTENSION_PLANS = PLANS.filter((p) => p.conf === DATE_EXTENSION.minConfidence && p.dec === DATE_EXTENSION.decision);
 
 /* ------------------------------------------------------------------ consistency check: run after hardcoding new data */
