@@ -4,9 +4,10 @@ import './agent.css';
 import './agentTheme.css';
 import { useApp } from '../store.jsx';
 import { EASE, Html, Icon, Num, P } from './ui.jsx';
-import { SK, irisCfg, msCfg } from './agentConfigs.js';
+import { SK, K1, irisCfg, msCfg } from './agentConfigs.js';
+import { benefitLines, exposureOf } from '../styleModel.js';
 import { est2, PORTFOLIO } from '../data.js';
-import { RULES } from '../demoData.js';
+import { RULES, PURPOSE, TRANSFER } from '../demoData.js';
 
 const BASE = PORTFOLIO.baseST;
 
@@ -149,6 +150,7 @@ function InsightCard({ c, n }) {
             {c.actions.map((x) => (
               <div key={x.title} className="ac-act2" style={{ '--c': x.color }}>
                 <i /><b>{x.title}</b><p>{x.desc}</p>{x.note && <span className="nt">{x.note}</span>}
+                {x.appr && <span className={`ap${x.appr.need ? ' need' : ''}`}>{x.appr.need ? 'Needs MarkSmart approval' : 'Runs in InventorySmart'}</span>}
                 <div><em>{SK(x.val)}</em><span>{Math.round(x.share * 100)}% of the benefit</span></div>
               </div>))}
           </div>
@@ -161,7 +163,7 @@ function InsightCard({ c, n }) {
 const Sec = ({ t }) => <div className="ac-sec-h"><span className="ac-eye">{t}</span><span className="ac-rule" /></div>;
 
 /* lead and headline numbers, the filter, early cards, scenarios (children), supporting analysis, then the recommendation (after) */
-function Insights({ cfg, vcfg, ms, live, filter, children, after }) {
+function Insights({ cfg, vcfg, ms, live, filter, mdo, hold, children, after }) {
   const [ld, setLd] = useState(false);
   const early = (live ? vcfg || cfg : cfg).cards;
   return (
@@ -176,12 +178,191 @@ function Insights({ cfg, vcfg, ms, live, filter, children, after }) {
               </motion.div>))}
           </div>
           {live && filter}
-          {early.length > 0 && <div className="ac-rep">{early.map((x, n) => <InsightCard key={x.title} c={x} n={n} />)}</div>}
+          {mdo}
+          {!hold && early.length > 0 && <div className="ac-rep">{early.map((x, n) => <InsightCard key={x.title} c={x} n={n} />)}</div>}
           {!live && filter}
-          {children}
-          {after}
+          {!hold && children}
+          {!hold && after}
         </>)}
     </>
+  );
+}
+
+/* ---- MarkSmart: the markdown optimizer decides what Iris only flagged ---- */
+const MDO_STEPS = ['Checking whether each markdown date can move', 'Sizing the extension in whole weeks', 'Forecasting sell-through in the extended period', 'Estimating margin and inventory liquidation', 'Checking store capacity, price floors and the calendar'];
+function MdoCard({ cands, target, state, onRun, onDone }) {
+  const [i, setI] = useState(0);
+  useEffect(() => {
+    if (state !== 'run') return undefined;
+    if (i >= MDO_STEPS.length) { const id = setTimeout(onDone, 450); return () => clearTimeout(id); }
+    const id = setTimeout(() => setI(i + 1), 650);
+    return () => clearTimeout(id);
+  }, [state, i]); // eslint-disable-line
+  const n = cands.length, ok = cands.filter((r) => r.feasible), margin = ok.reduce((a, r) => a + r.margin, 0), units = ok.reduce((a, r) => a + r.units, 0);
+  return (
+    <motion.div className="md" {...rise(0.1)}>
+      <div className="md-h">
+        <div>
+          <span className="ac-eye">MARKDOWN OPTIMIZER · DATE EXTENSION</span>
+          <b>{state === 'done' ? `Markdown optimizer result: ${ok.length} of ${n} can be extended` : `Iris flagged ${n} style-color${n > 1 ? 's' : ''}. Can their markdown dates move?`}</b>
+          <p>{state === 'done' ? `Margin +${'$' + margin.toFixed(2)}K and ${units} more units sold at full price, after checking sell-through, store capacity, price floors and the calendar.` : `Iris flags style-colors that are still selling up but sit below the ${target}% sell-through target with stock left to sell. It does not set a date. The markdown optimizer decides whether an extension is feasible, how many weeks, and what it is worth. It runs here only because the approved scenario includes a date extension. Scenarios without one never need it.`}</p>
+        </div>
+        {state === 'idle' && <button className="ac-btn pri" onClick={onRun}>Run markdown optimizer<Icon d={P.arrow} size={15} sw={2.4} /></button>}
+      </div>
+      {state !== 'done' && (
+        <div className="md-cs">
+          {cands.map((r) => (
+            <div key={r.id} className="md-c"><i style={{ background: r.swatch }} /><b>{r.name}</b>
+              <span>Projected <strong>{r.stNow}%</strong> on {r.md}, target {target}%</span><span>Climbing <strong>+{r.rate.toFixed(2)}</strong> pts a day</span><span><strong>{r.risk0}</strong> units unsold at markdown</span></div>))}
+        </div>)}
+      {state === 'run' && (
+        <div className="md-run">
+          <div className="ac-bar"><motion.i animate={{ width: `${Math.max(6, (i / MDO_STEPS.length) * 100)}%` }} transition={{ duration: 0.5, ease: EASE }} /></div>
+          <ol>{MDO_STEPS.map((t, k) => <li key={t} className={k < i ? 'done' : k === i ? 'now' : ''}><span>{k < i ? <Icon d={P.check} size={11} sw={3.4} /> : k === i ? <i className="spin" /> : k + 1}</span>{t}</li>)}</ol>
+        </div>)}
+      {state === 'done' && (
+        <div className="md-rs">
+          {cands.map((r, k) => (
+            <motion.div key={r.id} className="md-r" {...rise(0.05 + k * 0.1)}>
+              <div className="md-rh"><i style={{ background: r.swatch }} /><b>{r.name}</b><em>{r.color}</em>
+                <span className={`md-ok${r.feasible ? '' : ' no'}`}>{r.feasible ? `Extend ${r.weeks} week${r.weeks > 1 ? 's' : ''}` : 'Not feasible'}</span>
+                {r.capped && <span className="md-fl">Calendar limit</span>}{r.flag && <span className="md-fl">Owner confirms</span>}</div>
+              <div className="md-kv">
+                <div><small>Markdown date</small><b>{r.md} → {r.nd}</b><span>+{r.days} days</span></div>
+                <div><small>Sell-through</small><b>{r.stNow}% → {r.stExt.toFixed(1)}%</b><span>{r.reaches ? `reaches the ${r.target}% target` : `${(r.target - r.stExt).toFixed(1)} pts under the ${r.target}% target`}</span></div>
+                <div><small>Margin</small><b>+${r.margin.toFixed(2)}K</b><span>against no extension</span></div>
+                <div><small>Liquidation</small><b>+{r.units} units</b><span>unsold {r.risk0} → {r.risk1}</span></div>
+              </div>
+              <div className="md-st"><i style={{ width: `${r.stNow}%` }} /><s style={{ width: `${r.stExt - r.stNow}%` }} /><u style={{ left: `${r.target}%` }} /></div>
+              <ul className="md-ck">{r.checks.map((k2) => <li key={k2.name} className={k2.ok ? 'ok' : 'warn'}><i /><b>{k2.name}</b><span>{k2.note}</span></li>)}</ul>
+              <p className="md-why">{r.why}</p>
+            </motion.div>))}
+        </div>)}
+    </motion.div>
+  );
+}
+
+/* ---- end-of-life exposure: what is still unsold when each markdown starts, before and after the scenario ---- */
+function ExposureChart({ res, scn }) {
+  const x = exposureOf(res), n0 = (n) => Math.round(n).toLocaleString('en-US');
+  return (
+    <motion.div className="xp" {...rise(0.05)}>
+      <div className="xp-h">
+        <div>
+          <span className="ac-eye">END-OF-LIFE EXPOSURE · SCENARIO {scn}</span>
+          <h4>What is still unsold when each markdown starts</h4>
+          <p>Units that would otherwise sell at a discount, before and after this scenario, grouped by the date each style-color goes on markdown.</p>
+        </div>
+        <div className="xp-lg"><span><i className="left" />Still unsold</span><span><i className="gone" />Avoided</span></div>
+      </div>
+      <div className="xp-k">
+        <div><small>Unsold at markdown, no action</small><b>{n0(x.before)}</b><span>units across {x.rows.length} style-colors</span></div>
+        <div className="good"><small>Unsold after this scenario</small><b><Num value={x.after} format={n0} duration={0.5} /></b><span>{x.before ? Math.round((x.after / x.before) * 100) : 0}% of the original</span></div>
+        <div className="good"><small>Avoided</small><b><Num value={x.avoided} format={(v) => `−${n0(v)}`} duration={0.5} /></b><span>units sell at full price instead</span></div>
+        <div><small>Held at the DCs</small><b>{n0(x.dc)}</b><span>units allocation can release by demand</span></div>
+      </div>
+      <div className="xp-g">
+        {x.groups.map((g, gi) => (
+          <div key={g.md} className="xp-grp">
+            <div className="xp-gh">
+              <div className="xp-gd"><b>{g.md}</b><span className="xp-chip">Markdown in {g.days} days</span><span className="xp-chip soft">{g.rows.length} style-color{g.rows.length === 1 ? '' : 's'}</span></div>
+              <div className="xp-gt"><span>{n0(g.before)} → <b>{n0(g.after)}</b></span>{g.before - g.after > 0 && <em>−{n0(g.before - g.after)}</em>}</div>
+            </div>
+            {g.rows.map((r) => (
+              <div key={r.id} className={`xp-r${r.on ? '' : ' off'}`}>
+                <span className="xp-n"><i style={{ background: r.swatch }} />{r.name}</span>
+                <div className="xp-bar" title={`${n0(r.before)} unsold with no action`}>
+                  <motion.u initial={false} animate={{ width: `${(r.after / x.max) * 100}%` }} transition={{ duration: 0.5, ease: EASE, delay: gi * 0.05 }} />
+                  <motion.i initial={false} animate={{ width: `${(r.avoided / x.max) * 100}%` }} transition={{ duration: 0.5, ease: EASE, delay: gi * 0.05 + 0.08 }} />
+                </div>
+                <span className="xp-v">{n0(r.before)} → <b>{n0(r.after)}</b>{r.avoided > 0 && <em>−{n0(r.avoided)}</em>}</span>
+              </div>))}
+          </div>))}
+      </div>
+    </motion.div>
+  );
+}
+
+/* ---- the four levers, side by side, for every style-color ---- */
+function LeverMatrix({ cfg, res, onOpen }) {
+  const vmap = Object.fromEntries(res.views.map((v) => [v.id, v])), b = res.byLever;
+  const ks = ['aa', 's2s', 'ext', 'md'];
+  return (
+    <motion.div className="lm" {...rise(0.05)}>
+      <div className="lm-h">
+        <div><span className="ac-eye">LEVERS BY STYLE-COLOR</span><h4>Which levers each style-color gets</h4><p>Each lever is decided on its own signals, so a style-color can get more than one.</p></div>
+        <div className="lm-lg"><span><i className="primary" />Primary: set by weeks of stock vs weeks left</span><span><i className="secondary" />Secondary: a second core lever that also pays</span><span><i className="additional" />Additional: expansion and date extension</span></div>
+      </div>
+      <div className="lm-t">
+        <div className="lm-r lm-hd"><span>Style-color</span>{ks.map((k) => <span key={k} style={{ '--c': cfg.actions[k].color }}><i />{LV_NAME[k]}<small className="ap2">{cfg.actions[k].appr.need ? 'Needs MarkSmart approval' : 'Runs in InventorySmart'}</small><small>{b[k].styles ? `${b[k].styles} style-color${b[k].styles === 1 ? '' : 's'} · ${SK(b[k].val)}` : cfg.rows.filter((r) => r.roles[k]).length ? `${cfg.rows.filter((r) => r.roles[k]).length} qualify · not in this scenario` : 'none qualify'}</small></span>)}<span className="r">Net</span></div>
+        {cfg.rows.map((r) => {
+          const v = vmap[r.id];
+          return (
+            <button key={r.id} className={`lm-r${v.applies ? '' : ' off'}`} onClick={() => onOpen(r.id)}>
+              <span className="lm-n"><i style={{ background: r.swatch }} /><b>{r.name}</b><small>{r.color}</small></span>
+              {ks.map((k) => (
+                <span key={k} className="lm-c" style={{ '--c': cfg.actions[k].color }}>
+                  {r.roles[k] ? <em className={`${r.roles[k]}${v.lv[k] ? '' : ' dim'}`}>{ROLE[r.roles[k]]}<b>{SK(r.val[k])}</b></em> : <u>–</u>}
+                </span>))}
+              <span className="r lm-t2"><b>{v.applies ? SK(v.net) : '–'}</b></span>
+            </button>);
+        })}
+      </div>
+    </motion.div>
+  );
+}
+
+/* how the benefit builds: each lever on its own, then stacked */
+function LeverBuild({ steps }) {
+  if (!steps || !steps.length) return null;
+  const last = steps[steps.length - 1], total = last.cum, best = [...steps].sort((x, y) => y.alone - x.alone)[0];
+  return (
+    <motion.div className="lb" {...rise(0.1)}>
+      <div className="lb-h">
+        <div>
+          <span className="ac-eye">HOW THE BENEFIT BUILDS</span>
+          <h4>Start with the biggest lever, then add the next</h4>
+          <p>Each lever is worth the same alone or combined, so nothing overlaps and nothing is lost when you stack them.</p>
+        </div>
+        <div className="lb-tot"><small>{steps.length === 1 ? 'The lever' : `All ${steps.length} levers together`}</small><b>{SK(total)}</b><span>{last.st.toFixed(1)}% sell-through</span></div>
+      </div>
+      <div className="lb-t">
+        {steps.map((s, k) => (
+          <div key={s.id} className="lb-r" style={{ '--c': s.color }}>
+            <span className="lb-i">{k + 1}</span>
+            <span className="lb-n"><b>{s.title}</b><small>{s.styles} style-color{s.styles === 1 ? '' : 's'}</small></span>
+            <span className="lb-a"><small>On its own</small><b>{SK(s.alone)}</b></span>
+            <div className="lb-bar"><u style={{ width: `${((s.cum - s.add) / (total || 1)) * 100}%` }} /><motion.i initial={{ width: 0 }} animate={{ width: `${(s.add / (total || 1)) * 100}%` }} transition={{ duration: 0.8, ease: EASE, delay: 0.1 + k * 0.1 }} /></div>
+            <span className="lb-c"><small>Running total</small><b>{SK(s.cum)}</b><em>{k === 0 ? 'First lever' : `+${K1(s.add)} added`} · {s.st.toFixed(1)}% sell-through</em></span>
+          </div>))}
+      </div>
+      {steps.length > 1 && <div className="lb-f"><span>Stacking pays</span>Together the levers give <b>{SK(total)}</b>, which is <b>{K1(total - best.alone)}</b> more than the best single lever, {best.title.toLowerCase()} ({SK(best.alone)}).</div>}
+    </motion.div>
+  );
+}
+
+/* ---- where the benefit comes from, in plain business terms ---- */
+function BenefitCard({ cfg, res, scn }) {
+  const bn = res.benefit, tot = (bn.markdown + bn.sales) || 1, e = cfg.econ, ks = ['aa', 's2s', 'ext', 'md'].filter((k) => res.byLever[k].styles);
+  const how = { aa: 'Lower minimum stock keeps units out of slow stores. Higher weeks-of-supply targets keep fast stores in stock.', s2s: `Stock moves from slow to fast stores after a $${e.transfer.toFixed(2)} a unit transfer cost.`, ext: 'Eligible new stores that sell similar items start carrying the style-color.', md: 'The discount starts later, so stock that is still selling keeps selling at full price.' };
+  return (
+    <motion.div className="bf" {...rise(0.05)}>
+      <div className="bf-h"><span className="ac-eye">WHERE THE BENEFIT COMES FROM · SCENARIO {scn}</span><h4>Where every dollar of benefit comes from</h4><p>Every dollar comes from one of two places: stock that would have been marked down now sells at full price, or sales that were being lost now happen.</p></div>
+      <div className="bf-k">
+        <div className="md"><small>Markdown avoided · margin recovery</small><strong>{SK(bn.markdown)}</strong><i><u style={{ width: `${(bn.markdown / tot) * 100}%` }} /></i><span>Units that would have sold at a discount now sell at full price. Each recovers <b>${e.gap.toFixed(1)}</b>: the ${e.full.toFixed(1)} full-price margin less the ${e.markdown.toFixed(1)} markdown margin.</span></div>
+        <div className="sl"><small>Extra sales · sales upside</small><strong>{SK(bn.sales)}</strong><i><u style={{ width: `${(bn.sales / tot) * 100}%` }} /></i><span>Stores that were running out of stock keep selling. Each extra unit earns the <b>${e.full.toFixed(1)}</b> full-price margin.</span></div>
+      </div>
+      <div className="bf-t">
+        <div className="bf-r bf-hd"><span>Lever</span><span>How it creates value</span><span className="r">Markdown avoided</span><span className="r">Extra sales</span><span className="r">Total</span></div>
+        {ks.map((k) => { const x = bn.by[k]; return (
+          <div key={k} className="bf-r" style={{ '--c': cfg.actions[k].color }}>
+            <span className="bf-n"><i /><b>{LV_NAME[k]}</b><small className={`ap${cfg.actions[k].appr.need ? ' need' : ''}`}>{cfg.actions[k].appr.need ? 'Needs MarkSmart approval' : 'Runs in InventorySmart'}</small></span>
+            <span className="bf-w">{how[k]}</span>
+            <span className="r">{x.markdown ? SK(x.markdown) : '–'}</span><span className="r">{x.sales ? SK(x.sales) : '–'}</span><span className="r bf-tt">{SK(x.markdown + x.sales)}</span>
+          </div>); })}
+      </div>
+      <p className="bf-note">The ${e.transfer.toFixed(2)} a unit transfer cost is already deducted. The date extension is an estimate: MarkSmart's optimizer confirms the real figure and the markdown owner approves it.</p>
+    </motion.div>
   );
 }
 
@@ -211,7 +392,7 @@ function ScenarioCard({ s, cfg, view, on, toggle, win, disabled, delay, chosen, 
           {s.changes.map((x) => (
             <div key={x.id} className="ch-i" style={{ '--c': cfg.actions[x.id].color }}>
               <i />
-              <div><b>{x.head}</b>{exp && <><span>{x.sub}</span><ul>{x.detail.slice(0, 4).map(([a, b]) => <li key={a}><span>{a}</span><em>{b}</em></li>)}{x.detail.length > 4 && <li className="mu">+{x.detail.length - 4} more style-color{x.detail.length - 4 === 1 ? '' : 's'}</li>}</ul></>}</div>
+              <div><b>{x.head}</b>{x.appr && <small className={`ap${x.appr.need ? ' need' : ''}`}>{x.appr.need ? 'Needs MarkSmart approval' : 'Runs in InventorySmart'}</small>}{exp && <><span>{x.sub}</span><ul>{x.detail.slice(0, 4).map(([a, b]) => <li key={a}><span>{a}</span><em>{b}</em></li>)}{x.detail.length > 4 && <li className="mu">+{x.detail.length - 4} more style-color{x.detail.length - 4 === 1 ? '' : 's'}</li>}</ul></>}</div>
               <em>{SK(x.val)}</em>
             </div>))}
         </div>)}
@@ -287,6 +468,8 @@ function Compare({ cfg, ids, ms, onProceed, locked, inline, onClose }) {
   if (riskDiffers) insights.push({ tone: 'grn', t: `Scenario ${lowRisk.id} carries the lowest risk: <b>${riskTxt(lowRisk)}</b>. ${list.filter((s) => s !== lowRisk).map((s) => `Scenario ${s.id} has ${riskTxt(s)}`).join('; ')}.` });
   const only = (s) => s.acts.filter((x) => list.every((o) => o === s || !o.acts.includes(x)));
   list.forEach((s) => { const o = only(s); if (o.length && list.length > 1) insights.push({ tone: 'blu', t: `Only Scenario ${s.id} includes <b>${names(o.map((x) => lc(cfg.actions[x].short)))}</b>, worth ${SK(o.reduce((t, x) => t + LV(s, cfg, x), 0))}.` }); });
+  const singles = cfg.scenarios.filter((s) => s.acts.length === 1), multis = list.filter((s) => s.acts.length > 1);
+  if (singles.length && multis.length) { const bs = [...singles].sort((x, y) => y.m.net - x.m.net)[0], tp = [...multis].sort((x, y) => y.m.net - x.m.net)[0]; insights.push({ tone: 'blu', t: `Combining levers pays: Scenario ${tp.id} applies ${tp.acts.length} levers for <b>${SK(tp.m.net)}</b>, <b>${kk(tp.m.net - bs.m.net)}</b> more than the best single lever (Scenario ${bs.id}, ${bs.name.toLowerCase()}).` }); }
   const tk = cfg.takeaway(list);
   const kr = cfg.cmp.filter((r) => r.t !== 'stack');
   const tile = (s, r) => {
@@ -354,7 +537,7 @@ function OutcomeKpis({ cfg, scn, res }) {
         <div className="good"><small>Net benefit</small><b><Num value={res.net} format={(v) => SK(v)} duration={0.5} /></b><span>{Math.round((res.net / cfg.maxNet) * 100)}% of {SK(cfg.maxNet)} available</span></div>
         <div><small>Sell-through</small><b><Num value={res.st} format={(v) => `${BASE}% → ${v.toFixed(1)}%`} duration={0.5} /></b><span>+{(res.st - BASE).toFixed(1)} pts</span></div>
         <div><small>Excess avoided</small><b><Num value={res.avoided} format={fmtU} duration={0.5} /> <em>units</em></b><span>fewer unsold at markdown</span></div>
-        <div><small>Units moved</small><b><Num value={res.units} format={fmtU} duration={0.5} /></b><span>{res.transfers} transfers · {res.newStores} new stores</span></div>
+        <div><small>Units moved</small><b><Num value={res.units} format={fmtU} duration={0.5} /></b><span>{res.transfers} transfers · {res.newStores} expansion stores</span></div>
         <div><small>Stores impacted</small><b><Num value={res.stores} format={fmtU} duration={0.5} /></b><span>stores see a change</span></div>
       </div>
     </motion.div>
@@ -362,25 +545,27 @@ function OutcomeKpis({ cfg, scn, res }) {
 }
 
 /* ---- style-color table: what is recommended for each, with the decision KPIs, filter, selection and approval ---- */
-const LEVER_CHIPS = [['all', 'All'], ['aa', 'MD-aware plans'], ['s2s', 'Store-to-store'], ['ext', 'Store extension'], ['md', 'Date extension']];
-const LEVER_TAG = { cons: ['MD-aware plan', 'aa'], s2s: ['Store-to-store', 's2s'] };
+const LEVER_CHIPS = [['all', 'All'], ['aa', 'Allocation change'], ['s2s', 'Store-to-store transfers'], ['ext', 'Store expansion'], ['md', 'Date extension flagged']];
+const LEVER_TAG = { cons: ['Markdown-aware plan', 'aa'], s2s: ['Store-to-store', 's2s'] };
 
-function Recommend({ v, col }) {
+const ROLE = { primary: 'Primary', secondary: 'Secondary', additional: 'Additional' };
+const LV_NAME = { aa: 'Allocation change', s2s: 'Store-to-store transfers', ext: 'Store expansion', md: 'Date extension' };
+function Recommend({ v, cols }) {
   const r = v.r;
   if (!v.applies) return <span className="st-none">No action in this scenario</span>;
-  const nf = new Set(r.moves.map((m) => m.from)).size, nt = new Set(r.moves.map((m) => m.to)).size;
-  const mda = v.baseOn && r.lever === 'cons', s2s = v.baseOn && r.lever === 's2s';
+  const nf = new Set(r.moves.map((m) => m.from)).size, nt = new Set(r.moves.map((m) => m.to)).size, rank = { primary: 0, secondary: 1, additional: 2 };
+  const ks = ['aa', 's2s', 'ext', 'md'].filter((k) => v.lv[k]).sort((x, y) => rank[r.roles[x]] - rank[r.roles[y]]);
   return (
-    <div className="st-rec" style={{ '--c': col }}>
-      <div className="st-rh"><b>{mda ? 'MD-aware plan' : s2s ? 'Store-to-store' : 'Date extension only'}</b>{(mda || s2s) && <code>{r.planId}</code>}</div>
-      {mda && <div className="st-sum"><span>Min <s>{r.min[0]}</s> <Icon d={P.arrow} size={11} sw={2.6} /> <b>{r.min[1]}</b></span><span>WOS <s>{r.wosTarget[0]}</s> <Icon d={P.arrow} size={11} sw={2.6} /> <b>{r.wosTarget[1]}</b> wks</span></div>}
-      {s2s && <div className="st-sum"><span>Move <b>{r.units.s2s}</b> units</span><span><b>{nf}</b> <Icon d={P.arrow} size={11} sw={2.6} /> <b>{nt}</b> stores</span></div>}
-      {v.mdoOn && <span className="st-mut">No stock moves</span>}
-      {(v.parts.ext > 0 || v.parts.md > 0 || v.mdoOn) && (
-        <div className="st-chips">
-          {v.parts.ext > 0 && <span className="x">+{r.newStores} new store{r.newStores > 1 ? 's' : ''}</span>}
-          {(v.parts.md > 0 || v.mdoOn) && <span className="d">Markdown {r.md} → {r.dx.nd}</span>}
-        </div>)}
+    <div className="st-rec">
+      {ks.map((k) => (
+        <div key={k} className={`st-lv ${r.roles[k]}`} style={{ '--c': cols[k] }}>
+          <div className="st-lh"><em>{ROLE[r.roles[k]]}</em><b>{LV_NAME[k]}</b></div>
+          {k === 'aa' && <div className="st-sum"><span>Minimum stock <s>{r.min[0]}</s> <Icon d={P.arrow} size={11} sw={2.6} /> <b>{r.min[1]}</b></span><span>Weeks of supply <s>{r.wosTarget[0]}</s> <Icon d={P.arrow} size={11} sw={2.6} /> <b>{r.wosTarget[1]}</b> wks</span>{r.roles.aa === 'secondary' && <span>releases <b>{r.dc}</b> DC units</span>}</div>}
+          {k === 's2s' && <><div className="st-sum"><span>Move <b>{r.units.s2s}</b> units</span><span><b>{nf}</b> <Icon d={P.arrow} size={11} sw={2.6} /> <b>{nt}</b> stores</span></div>
+            <div className="st-chips">{!r.roles.aa && <span className="a">No DC stock to allocate</span>}{Object.entries(r.mix).map(([k2, n]) => <span key={k2} className={`p ${k2}`}>{n} {PURPOSE[k2].toLowerCase()}</span>)}</div></>}
+          {k === 'ext' && <div className="st-sum"><span><b>+{r.newStores}</b> eligible store{r.newStores > 1 ? 's' : ''}</span></div>}
+          {k === 'md' && <div className="st-sum"><span>Needs MarkSmart approval: it changes when the discount starts</span></div>}
+        </div>))}
     </div>
   );
 }
@@ -447,7 +632,7 @@ function StyleFilter({ rows, value, onChange, sel, hint, disabled }) {
 function StyleTable({ cfg, res, picked, setPicked, fLever, setFLever, open, setOpen, onApprove, locked, touch, scn }) {
   const rows = cfg.rows, vmap = Object.fromEntries(res.views.map((v) => [v.id, v]));
   const inScn = rows.filter((r) => vmap[r.id].applies), outScn = rows.filter((r) => !vmap[r.id].applies);
-  const has = { aa: (v) => v.baseOn && v.r.lever === 'cons', s2s: (v) => v.baseOn && v.r.lever === 's2s', ext: (v) => v.parts.ext > 0, md: (v) => v.parts.md > 0 || v.mdoOn };
+  const has = { aa: (v) => v.lv.aa, s2s: (v) => v.lv.s2s, ext: (v) => v.lv.ext, md: (v) => v.lv.md };
   const count = { all: inScn.length, aa: 0, s2s: 0, ext: 0, md: 0 };
   inScn.forEach((r) => ['aa', 's2s', 'ext', 'md'].forEach((k) => { if (has[k](vmap[r.id])) count[k] += 1; }));
   const vis = inScn.filter((r) => (fLever === 'all' || has[fLever](vmap[r.id])));
@@ -471,6 +656,7 @@ function StyleTable({ cfg, res, picked, setPicked, fLever, setFLever, open, setO
         {fLever !== 'all' && <button className="st-clr" onClick={() => { touch(); setFLever('all'); }}>Show all {inScn.length}</button>}
         <span className="st-shown">Showing {vis.length} of {inScn.length} · {SK(shown)}</span>
       </div>
+      <div className="st-gloss"><b>Minimum stock</b> units a store keeps on hand · <b>Weeks of supply</b> weeks of sales a store is stocked for · <b>Slow-selling</b> stores sell under 1 unit a week, <b>fast-selling</b> stores sell more · <b>DC</b> distribution center · the <b>markdown date</b> is when the discount starts</div>
       <div className="st-wrap">
         <div className="st-t">
           <div className="st-r st-h">
@@ -480,13 +666,13 @@ function StyleTable({ cfg, res, picked, setPicked, fLever, setFLever, open, setO
           {vis.map((r) => {
             const v = vmap[r.id], isOpen = open.has(r.id);
             return (
-              <div key={r.id} className={`st-rw${isOpen ? ' open' : ''}${v.on ? '' : ' off'}`}>
+              <div key={r.id} data-id={r.id} className={`st-rw${isOpen ? ' open' : ''}${v.on ? '' : ' off'}`}>
                 <div className="st-r st-m" onClick={() => flip(r.id)} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter') flip(r.id); }}>
                   <span className="st-nm"><i style={{ background: r.swatch }} /><span><b>{r.name}</b><small>{r.color} · {r.sku}</small></span></span>
                   <WosGauge r={r} />
                   <span className="st-st"><b>{v.to.toFixed(1)}%</b><small>from {r.from}%</small><span className="up">+{(v.to - r.from).toFixed(1)} pts</span></span>
-                  <span className="r st-nt"><b>{SK(v.net)}</b><small>{v.baseOn ? Math.round((r.p.units * (v.to - r.from)) / 100) : v.extraUnits} fewer units in excess</small></span>
-                  <span><Recommend v={v} col={cfg.actions[r.lever === 'cons' ? 'aa' : 's2s'].color} /></span>
+                  <span className="r st-nt"><b>{SK(v.net)}</b><small>{v.baseOn || v.lv.ext ? Math.round((r.p.units * (v.to - r.from)) / 100) : v.extraUnits} fewer units in excess</small></span>
+                  <span><Recommend v={v} cols={{ aa: cfg.actions.aa.color, s2s: cfg.actions.s2s.color, ext: cfg.actions.ext.color, md: cfg.actions.md.color }} /></span>
                   <span className="st-cv"><Icon d={isOpen ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6'} size={14} sw={2.2} /></span>
                 </div>
                 <AnimatePresence initial={false}>{isOpen && <StyleDetail v={v} />}</AnimatePresence>
@@ -496,7 +682,7 @@ function StyleTable({ cfg, res, picked, setPicked, fLever, setFLever, open, setO
       </div>
       {outScn.length > 0 && <div className="st-out"><b>{outScn.length} not acted on in this scenario:</b> {outScn.map((r) => `${r.name} (${r.planId})`).join(', ')}</div>}
       <div className="st-foot">
-        <div className="st-fs"><b>Scenario {scn} · {res.styles.on} style-color{res.styles.on === 1 ? '' : 's'}</b><span>Applies to every style-color in your selection. Read-only until you approve.</span></div>
+        <div className="st-fs"><b>Scenario {scn} · {res.styles.on} style-color{res.styles.on === 1 ? '' : 's'}</b><span className="st-ap">{res.byLever.md.styles ? 'Approving runs the allocation changes, transfers and store expansion in InventorySmart now. The date extension goes to MarkSmart as an alert: it changes when the discount starts, which is a pricing decision, so the markdown owner must approve it.' : 'Everything in this scenario runs in InventorySmart as soon as you approve.'}</span></div>
         <div className="st-fb">
           <button className="ac-btn sec" onClick={openAll}>{allOpen ? 'Hide detail' : 'Review in detail'}</button>
           <button className="ac-btn pri" disabled={!res.styles.on || locked} onClick={onApprove}>Approve Scenario {scn} · <Num value={res.net} format={(x) => SK(x)} duration={0.4} /><Icon d={P.arrow} size={15} sw={2.4} /></button>
@@ -515,43 +701,73 @@ const Tbl = ({ cols, head, rows }) => (
 );
 
 function StyleDetail({ v }) {
-  const r = v.r, over = r.wos > r.wl, mda = v.baseOn && r.lever === 'cons', s2s = v.baseOn && r.lever === 's2s';
-  const avoided = v.baseOn ? Math.round((r.p.units * (v.to - r.from)) / 100) : v.extraUnits;
-  const stores = v.baseOn ? r.stores + (v.parts.ext > 0 ? r.newStores : 0) : 0;
-  const lv = [];
-  if (v.baseOn) lv.push([mda ? 'MD-aware plan' : 'Store-to-store', SK(v.parts.base), 'g']);
-  if (v.parts.ext > 0) lv.push(['Store extension', SK(v.parts.ext), 'g']);
-  if (v.parts.md > 0 || v.mdoOn) lv.push(['Date extension', SK(v.parts.md + v.mdo), 'g']);
+  const r = v.r, over = r.wos > r.wl, mda = v.lv.aa, s2s = v.lv.s2s;
+  const avoided = v.baseOn || v.lv.ext ? Math.round((r.p.units * (v.to - r.from)) / 100) : v.extraUnits;
+  const stores = v.stores;
+  const lv = ['aa', 's2s', 'ext', 'md'].filter((k) => v.lv[k]).map((k) => [`${LV_NAME[k]} (${ROLE[r.roles[k]].toLowerCase()})`, SK(v.parts[k]), 'g']);
   return (
     <motion.div className="st-d" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} transition={{ duration: 0.3, ease: EASE }}>
       <div className="st-d-in">
         <div className="st-d-c">
           <small>Why Iris recommends this</small>
+          <div className="st-roles">{['aa', 's2s', 'ext', 'md'].filter((k) => r.roles[k]).map((k) => <span key={k} className={`${r.roles[k]}${v.lv[k] ? '' : ' off'}`}>{ROLE[r.roles[k]]}: {LV_NAME[k]}</span>)}</div>
           <KV rows={[
+            ['Stores carrying it', `${r.carry} of ${PORTFOLIO.stores}`],
             ['Stock on hand', `${r.wos.toFixed(1)} wks`],
             ['Weeks left to ' + r.md, `${r.wl.toFixed(1)} wks`],
-            ['Low-ROS stores', `${r.ros.low.stores} · ${r.ros.low.ros} a week`],
-            ['High-ROS stores', `${r.ros.high.stores} · ${r.ros.high.ros} a week`],
+            ['Slow-selling stores', `${r.ros.low.stores} · ${r.ros.low.ros} a week`],
+            ['Fast-selling stores', `${r.ros.high.stores} · ${r.ros.high.ros} a week`],
             ['Forecast confidence', r.conf],
           ]} />
-          <p className="st-why"><span className={`st-pill ${over ? 'ov' : 'un'}`}>{over ? 'Stock outlasts the date' : 'Allocation will trigger'}</span>{over ? 'Allocation cannot fix stock that already outlasts the date, so it moves from slow stores to fast ones.' : 'Stock runs out before the date, so allocation keeps adding to slow stores. Lower Min there and raise WOS on fast stores.'}</p>
+          <p className="st-why"><span className={`st-pill ${over ? 'ov' : 'un'}`}>{over ? 'Stock outlasts the date' : 'Allocation will trigger'}</span>{over ? 'Stock already outlasts the markdown date, so extra stock is not what is missing. The imbalance is where the stock sits.' : 'Stock runs out before the markdown date, so allocation keeps feeding slow stores. Lowering minimum stock there and raising weeks-of-supply targets at fast stores keeps full-price stock where it sells.'}</p>
+          {v.baseOn && r.alloc && (
+            <div className="st-al">
+              <div className="st-alh"><small>Demand-based allocation check</small><span className={`st-pill al ${r.alloc.mode}`}>{r.alloc.pill}</span></div>
+              <KV rows={[['Needy stores', `${r.alloc.needy} · ${r.alloc.needUnits} units wanted`], ['DC stock', r.alloc.dc ? `${r.alloc.dc} units` : 'none'], ['Allocation could serve', r.alloc.dc ? `${r.alloc.cover} of ${r.alloc.needUnits} (${r.alloc.coverPct}%)` : '0 units'], ...(r.alloc.excessUnits ? [['Excess in slow stores', `about ${r.alloc.excessUnits} units`]] : [])]} />
+              <p className="st-note">{r.alloc.text}</p>
+            </div>)}
         </div>
         <div className="st-d-c">
-          <small>{v.baseOn ? `What Iris will do · ${r.planId}` : 'What Iris will do'}</small>
-          {mda && <Tbl cols="1.1fr .6fr .7fr 1.5fr 1fr" head={['Store group', 'Stores', 'ROS', 'Setting', 'Change']} rows={[
-            ['Low-ROS', r.ros.low.stores, r.ros.low.ros, 'Min (units)', <><s>{r.min[0]}</s> → <b>{r.min[1]}</b></>],
-            ['High-ROS', r.ros.high.stores, r.ros.high.ros, 'WOS target (wks)', <><s>{r.wosTarget[0]}</s> → <b>{r.wosTarget[1]}</b></>],
-            ['DC', 1, '–', 'Held for stores', <><b>{r.dc}</b> units</>],
+          <small>What Iris will do</small>
+          {mda && <Tbl cols="1.1fr .6fr .7fr 1.5fr 1fr" head={['Store group', 'Stores', 'Sales / wk', 'Setting', 'Change']} rows={[
+            ['Slow-selling', r.ros.low.stores, r.ros.low.ros, 'Minimum stock (units)', <><s>{r.min[0]}</s> → <b>{r.min[1]}</b></>],
+            ['Fast-selling', r.ros.high.stores, r.ros.high.ros, 'Weeks-of-supply target', <><s>{r.wosTarget[0]}</s> → <b>{r.wosTarget[1]}</b></>],
+            ['DC stock', '–', '–', r.roles.aa === 'secondary' ? 'Released by demand' : 'Held for stores', <><b>{r.dc}</b> units</>],
           ]} />}
-          {s2s && <Tbl cols="1.2fr 1.2fr .7fr 1.2fr" head={['From', 'To', 'Units', 'Margin / source']} rows={r.moves.map((m) => [<>Store {m.from} <em>{m.fromRos}</em></>, <>Store {m.to} <em>{m.toRos}</em></>, <b>{m.units}</b>, `$${m.nm.toFixed(1)} / $${m.src.toFixed(1)}`])} />}
-          {v.mdoOn && <p className="st-note">No allocation change. About half of the lift is realised because no DC stock is released.</p>}
-          {v.parts.ext > 0 && <div className="st-add"><i className="x" /><span><b>Store extension</b>{r.newStores} new store{r.newStores > 1 ? 's' : ''} matched on rate of sale · {r.units.ext} units · medium confidence</span></div>}
-          {(v.parts.md > 0 || v.mdoOn) && <div className="st-add"><i className="d" /><span><b>Date extension</b>{r.md} → {r.dx.nd} (+{r.dx.days} days) · about {v.extraUnits} more units at full price · needs MarkSmart approval</span></div>}
+          {s2s && <Tbl cols="1fr 1fr .55fr 1.35fr" head={['From', 'To', 'Units', 'Why']} rows={r.moves.map((m) => [<>Store {m.from} <em>{m.fromRos}</em></>, <>Store {m.to} <em>{m.toRos}</em></>, <b>{m.units}</b>, <span className={`st-pur ${m.purpose}`}>{PURPOSE[m.purpose]}</span>])} />}
+          {s2s && (
+            <>
+              <div className="st-opt">Options considered, per unit</div>
+              <Tbl cols="1.5fr .8fr .9fr 1.4fr" head={['Option', 'Cost', 'Margin', 'Result']} rows={[
+                r.dc > 0 ? ['Allocate from the DC', `$${r.options.dc.cost.toFixed(2)}`, `$${r.options.dc.margin.toFixed(1)}`, 'Also applied, up to the DC stock. It cannot clear slow-store excess'] : ['Allocate from the DC', '–', '–', 'No DC stock available'],
+                ['Transfer between stores', `$${r.options.transfer.cost.toFixed(2)}`, `$${r.options.transfer.margin.toFixed(1)}`, <b>{`+$${r.options.transfer.gain.toFixed(1)} vs markdown ($${r.options.transfer.src.toFixed(1)})`}</b>],
+              ]} />
+              <p className="st-note">Takes about {TRANSFER.leadDays} days to pick, ship and receive. Transfer cost of ${(r.tCost).toFixed(2)}K is already netted out of the value.</p>
+            </>)}
+          {v.parts.ext > 0 && <div className="st-add"><i className="x" /><span><b>Store expansion</b>{r.newStores} eligible store{r.newStores > 1 ? 's' : ''} that sell similar items but do not stock this style-color yet · {r.units.ext} units · medium forecast confidence</span></div>}
+          {v.parts.md > 0 && r.dxCriteria && (
+            <div className="st-add dx"><i className="d" /><span>
+              <b>Flagged for a markdown date extension</b>
+              Iris does not set the date. MarkSmart's markdown optimizer decides if it is feasible and by how much. Indicative upside: about {v.extraUnits} more units at full price.
+              <ul className="st-crit">{r.dxCriteria.map((k) => <li key={k.k} className={k.ok ? 'ok' : 'no'}><i />{k.label}<em>{k.value}</em></li>)}</ul>
+              <small>Decided on this style-color's own sell-through and stock. Store transfers never trigger it.</small>
+            </span></div>)}
         </div>
         <div className="st-d-c">
           <small>Impact</small>
-          <KV rows={[...lv, ['Net benefit', SK(v.net), 'tot'], ['Sell-through', `${r.from}% → ${v.to.toFixed(1)}%`], ['Excess avoided', `${avoided} units`], ['Stores impacted', stores]]} />
+          <KV rows={[...lv, ['Net benefit', SK(v.net), 'tot'], ['Sell-through', `${r.from}% → ${v.to.toFixed(1)}%`], ['Excess avoided', `${avoided} units`], ...(s2s ? [['Transfer cost (netted out)', `$${r.tCost.toFixed(2)}K`]] : []), ['Stores impacted', stores]]} />
         </div>
+        {benefitLines(v).length > 0 && (
+          <div className="st-d-c st-bn">
+            <small>How the benefit is calculated</small>
+            <div className="bn-g">
+              {benefitLines(v).map((x) => (
+                <div key={x.k} className="bn-l">
+                  <div className="bn-h"><b>{LV_NAME[x.k]}</b><em>{SK(x.total)}</em>{x.k === 'md' && <u>Needs MarkSmart approval</u>}</div>
+                  {x.parts.map((p) => <p key={p.label}><strong>{p.label} {SK(p.amount)}.</strong> {p.text}</p>)}
+                </div>))}
+            </div>
+          </div>)}
       </div>
     </motion.div>
   );
@@ -664,7 +880,7 @@ function Confirm({ cfg, ms, s, acts, setActs, live, onExec, onBack }) {
                 <div className="cf-ah">
                   <Switch on={on} disabled={!live} label={a.title} onClick={() => flip(id)} />
                   <div className="cf-an"><b>{a.title}</b><span className="ac-sys">{a.sys}</span></div>
-                  <div className="cf-av"><b>{SK(a.val)}</b><small>{a.pending ? 'pending approval · ' : ''}{Math.round((a.val / total) * 100)}% of the benefit</small></div>
+                  <div className="cf-av"><b>{SK(a.val)}</b><small>{a.pending ? 'indicative · ' : ''}{Math.round((a.val / total) * 100)}% of the benefit</small></div>
                 </div>
                 <p>{a.desc}</p>
                 {on && <Detail a={a} />}
@@ -675,7 +891,7 @@ function Confirm({ cfg, ms, s, acts, setActs, live, onExec, onBack }) {
                       <div className="cf-ah">
                         <Switch on={kon && ok} disabled={!live || !ok} label={k.title} onClick={() => flip(kid)} />
                         <div className="cf-an"><b>{k.title}</b><span className="cf-add">Add-on</span>{k.sys === 'MarkSmart' && <span className="ac-sys">MarkSmart · needs approval</span>}</div>
-                        <div className="cf-av"><b>{SK(k.val)}</b><small>{k.pending ? 'pending approval · ' : ''}{Math.round((k.val / total) * 100)}% of the benefit</small></div>
+                        <div className="cf-av"><b>{SK(k.val)}</b><small>{k.pending ? 'indicative · ' : ''}{Math.round((k.val / total) * 100)}% of the benefit</small></div>
                       </div>
                       <p>{ok ? k.desc : `Needs ${need.map((r) => cfg.actions[r].short.toLowerCase()).join(' and ')}. Switch ${need.length > 1 ? 'them' : 'it'} on to add this.`}</p>
                       {kon && ok && <Detail a={k} />}
@@ -732,7 +948,7 @@ function Exec({ cfg, ms, acts, arg, onDone, A }) {
       <motion.div className="cf-run" {...rise(0.1)}>
         <div className="cf-runk">
           <div><small>{ms ? 'Margin sent' : 'Committed so far'}</small><b><Num value={committed} format={(v) => SK(v)} duration={0.7} /></b></div>
-          <div><small>{hasPending ? 'Pending approval' : 'Progress'}</small><b>{hasPending ? <Num value={pendingSum} format={(v) => SK(v)} duration={0.7} /> : <Num value={pctDone} format={(v) => Math.round(v) + '%'} duration={0.5} />}</b></div>
+          <div><small>{hasPending ? 'Indicative (optimizer confirms)' : 'Progress'}</small><b>{hasPending ? <Num value={pendingSum} format={(v) => SK(v)} duration={0.7} /> : <Num value={pctDone} format={(v) => Math.round(v) + '%'} duration={0.5} />}</b></div>
           <div><small>Actions done</small><b>{Math.min(i, acts.length)} <em>of {acts.length}</em></b></div>
         </div>
         <div className="ac-bar"><motion.i animate={{ width: `${Math.max(3, pctDone)}%` }} transition={{ duration: 0.6, ease: EASE }} /></div>
@@ -845,7 +1061,7 @@ function Done({ cfg, ms, arg, go }) {
           <div className="dn-srch"><span className="ac-eye">CAPTURED OF THE AVAILABLE BENEFIT</span><b>{SK(tot)} <em>of {SK(sm.total)}</em></b></div>
           <div className="cf-bar">{sm.out.map((o, n) => <motion.u key={o.title} style={{ background: o.color }} initial={{ width: 0 }} animate={{ width: `${(o.val / sm.total) * 100}%` }} transition={{ duration: 0.9, ease: EASE, delay: 0.5 + n * 0.1 }} />)}</div>
           <div className="dn-rows">{sm.out.map((o) => (
-            <div key={o.title} className={o.pending ? 'pend' : ''}><i style={{ background: o.color }} /><span><b>{o.title}</b><small>{o.text}</small></span><em>{SK(o.val)}<small>{o.pending ? 'pending approval' : `${Math.round((o.val / sm.total) * 100)}% of the benefit`}</small></em></div>))}</div>
+            <div key={o.title} className={o.pending ? 'pend' : ''}><i style={{ background: o.color }} /><span><b>{o.title}</b><small>{o.text}</small></span><em>{SK(o.val)}<small>{o.pending ? 'indicative, markdown optimizer confirms' : `${Math.round((o.val / sm.total) * 100)}% of the benefit`}</small></em></div>))}</div>
         </div>
         <div className="dn-tl">
           <span className="ac-eye">WHAT HAPPENS NEXT</span>
@@ -873,13 +1089,16 @@ function Stepper({ at, stages }) {
 }
 
 export default function AgentChat({ kind, onBack }) {
-  const { D, S, A, setAgent } = useApp();
+  const { D, S, A, setAgent, agentAuto, setAgentAuto } = useApp();
   const ms = kind === 'ms';
   const iris = !ms;
   const cfg0 = useMemo(() => (ms ? msCfg(D, S) : irisCfg()), [kind]); // eslint-disable-line
   const [sset, setSset] = useState(null);
   const cfg = useMemo(() => (sset ? (iris ? irisCfg(sset) : msCfg(D, S, sset)) : cfg0), [sset, cfg0]); // eslint-disable-line
   const [cmpIds, setCmpIds] = useState(null);
+  const [mdoSt, setMdoSt] = useState(() => (ms && cfg0.mdo ? (agentAuto ? 'run' : 'idle') : 'none'));
+  useEffect(() => { if (agentAuto) setAgentAuto(false); }, []); // eslint-disable-line
+  const holdMdo = ms && !!cfg.mdo && mdoSt !== 'done' && mdoSt !== 'none';
   const fRows = useMemo(() => (iris ? cfg0.rows.map((r) => ({ id: r.id, name: r.name, color: r.color, sku: r.sku, planId: r.planId, swatch: r.swatch, tag: LEVER_TAG[r.lever], val: r.p.net })) : cfg0.fx.rows), [cfg0]); // eslint-disable-line
   const [ready, setReady] = useState(false);
   const [view, setView] = useState('compact');
@@ -919,11 +1138,11 @@ export default function AgentChat({ kind, onBack }) {
   const compare = () => {
     const ids = [...sel];
     if (iris) { setCmpIds(ids); setTimeout(() => { const el = th.current && th.current.querySelector('.ac-cmpcard'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 250); return; }
-    push({ type: 'user', text: `Compare ${ids.map((i) => 'Scenario ' + i).join(' and ')}` });
+    push({ type: 'user', text: <><b>Compare {ids.map((i) => 'Scenario ' + i).join(' and ')}</b><div>{ids.map((i) => `Scenario ${i}: ${cur(i).name}`).join(' · ')}. Show margin protected, sell-through and what each gives up.</div></> });
     later('table', () => push({ type: 'compare', ids }), 1300, 'Comparing the scenarios');
   };
   const proceed = (id) => {
-    push({ type: 'user', text: `Proceed with Scenario ${id}` });
+    push({ type: 'user', text: <><b>Proceed with Scenario {id} · {cur(id).name}</b><div>Review the actions, the margin they protect and the approvals needed before anything is sent.</div></> });
     setSel([id]); setPhase('confirm');
     later('card', () => { setActs(cur(id).acts); push({ type: 'confirm', sid: id }); }, 1200, 'Preparing the actions');
   };
@@ -937,16 +1156,21 @@ export default function AgentChat({ kind, onBack }) {
   /* Iris: choose the scenario, narrow to a style-color, approve exactly what is selected */
   const chooseScn = (id) => { setScn(id); setFLever('all'); setPicked(applicable(id)); };
   const setStyles = (ids) => { const n = ids ? (iris ? irisCfg(ids) : msCfg(D, S, ids)) : cfg0; setSset(ids); setSel([]); setCmpIds(null); setLog((l) => l.filter((e) => e.type !== 'compare')); if (iris) { setScn(n.rec.id); setFLever('all'); setPicked(applicableIn(n, n.rec.id)); setOpen(new Set()); setTouched(true); } };
+  const openRow = (id) => { setTouched(true); setOpen((o) => new Set([...o, id])); setTimeout(() => { const el = th.current && th.current.querySelector(`.st-rw[data-id="${id}"]`); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 200); };
   const useScenario = (id) => { chooseScn(id); setTimeout(() => { const el = th.current && th.current.querySelector('.st'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 250); };
   const approve = () => {
     const list = cfg.actionsFor(res), n = res.styles.on;
-    push({ type: 'user', text: `Approve ${n} style-color${n === 1 ? '' : 's'} · Scenario ${scn}` });
+    const sc = cur(scn), heads = (sc.changes || []).map((x) => x.head.charAt(0).toLowerCase() + x.head.slice(1)), joinL = (l) => l.join(', ').replace(/, ([^,]*)$/, ' and $1');
+    const md = res.byLever.md.styles, nowHeads = (sc.changes || []).filter((x) => x.id !== 'md').map((x) => x.head.charAt(0).toLowerCase() + x.head.slice(1));
+    push({ type: 'user', text: <><b>Approve Scenario {scn} · {sc.name}</b><div>For {n} style-color{n === 1 ? '' : 's'}: {joinL(heads) || 'no stock changes'}. Expected net benefit <strong>{SK(res.net)}</strong>, sell-through {BASE}% → {res.st.toFixed(1)}%.</div></> });
+    push({ type: 'iris', html: `<b>Running Scenario ${scn} now.</b> In InventorySmart I will ${nowHeads.length ? joinL(nowHeads) : 'hold stock where it is'}${res.transfers ? `, and the transfers take about ${TRANSFER.leadDays} days to deliver` : ''}. Then I will recompute sell-through on the final stock positions.${md ? ` I will not change any markdown date myself: ${md} style-color${md === 1 ? ' is' : 's are'} sent to MarkSmart as an alert, where the markdown optimizer proposes the length and the markdown owner approves it.` : ''}` });
     setPhase('exec');
     later('dots', () => push({ type: 'exec', acts: list, arg: res }), 500);
   };
   const exec = () => {
     const ids = effective(cfg, acts);
-    push({ type: 'user', text: `${ms ? 'Confirm and send' : 'Confirm and execute'} ${ids.length} action${ids.length === 1 ? '' : 's'}` });
+    push({ type: 'user', text: <><b>{ms ? 'Confirm and send' : 'Confirm and execute'} {ids.length} action{ids.length === 1 ? '' : 's'}</b><div>{ids.map((id) => cfg.actions[id].title).join(' · ')}</div></> });
+    if (ms) push({ type: 'iris', html: `<b>Sending to the markdown owner.</b> MarkSmart checks price floors and the minimum full-price window for each request, then writes strategy v4 once the owner approves. I will report back with the result and the style-colors that need an excess check.` });
     setPhase('exec');
     later('dots', () => push({ type: 'exec', acts: ids.map((id) => cfg.actions[id]), arg: ids }), 500);
   };
@@ -986,14 +1210,19 @@ export default function AgentChat({ kind, onBack }) {
         <div className="ac-col">
           <AnimatePresence>{!ready && <motion.div key="load" exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.3 }}><Analysis cfg={cfg0} ms={ms} onDone={() => setReady(true)} done={false} secs={secs.current} /></motion.div>}</AnimatePresence>
           {ready && (
-            <Insights cfg={cfg0} vcfg={cfg} ms={ms} live={ms}
+            <Insights cfg={cfg0} vcfg={cfg} ms={ms} live={ms} hold={holdMdo}
+              mdo={ms && cfg.mdo ? <MdoCard key={cfg.mdo.cands.map((x) => x.id).join()} cands={cfg.mdo.cands} target={cfg.mdo.target} state={mdoSt} onRun={() => setMdoSt('run')} onDone={() => setMdoSt('done')} /> : null}
               filter={<StyleFilter rows={fRows} value={sset} onChange={setStyles} sel={cfg.sel} disabled={phase !== 'ready'} hint={iris ? 'Every scenario, comparison, table and total below follows this selection' : 'These are the style-colors Iris recommended. Deselect any to leave it out of every scenario below'} />}
               after={iris && res ? (
                 <>
                   <Sec t="RECOMMENDATION" />
+                  <ExposureChart res={res} scn={scn} />
+                  <LeverMatrix cfg={cfg} res={res} onOpen={openRow} />
+                  <BenefitCard cfg={cfg} res={res} scn={scn} />
                   <StyleTable cfg={cfg} res={res} picked={picked} setPicked={setPicked} fLever={fLever} setFLever={setFLever} open={open} setOpen={setOpen} onApprove={approve} locked={phase !== 'ready'} touch={() => setTouched(true)} scn={scn} />
                 </>) : null}>
               <Scenarios cfg={cfg} sel={sel} toggle={toggle} view={view} setView={setView} disabled={phase !== 'ready'} onCompare={compare} onProceed={proceed} iris={iris} chosen={iris ? scn : null} onChoose={iris && phase === 'ready' ? chooseScn : null} />
+              {iris && <LeverBuild steps={cfg.buildUp} />}
               {iris && cmpIds && <Compare key={cmpIds.join()} cfg={cfg} ids={cmpIds} ms={false} inline onProceed={useScenario} locked={phase !== 'ready'} onClose={() => setCmpIds(null)} />}
             </Insights>)}
           {log.map((e) => {

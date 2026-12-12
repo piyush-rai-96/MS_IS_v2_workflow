@@ -102,7 +102,7 @@ function Block({ n }) {
     <>
       <UserMsg html="Review the plans" />
       <IrisMsg delay={0.1} html="Here is the review, in the order I suggest working through it." />
-      {olCard('blu', 'Review order', ['<b>MD-aware plans by Auto Allocation.</b> Expand an Auto Allocation, then a style-color, to compare base vs MD-aware on units, stores, demand unfulfilled, DC remaining, net benefit, ST% and capacity before and after.', '<b>S2S transfers.</b> Each transfer shows its own benefit and net margin test. Approve or reject.', '<b>Standard allocation retained.</b> 1 style-color with the reason.'], 0.2)}
+      {olCard('blu', 'Review order', ['<b>Markdown-aware plans by Auto Allocation.</b> Expand an Auto Allocation, then a style-color, to compare base vs Markdown-aware on units, stores, demand unfulfilled, DC remaining, net benefit, ST% and capacity before and after.', '<b>S2S transfers.</b> Each transfer shows its own benefit and net margin test. Approve or reject.', '<b>Standard allocation retained.</b> 1 style-color with the reason.'], 0.2)}
       {olCard('pur', 'How each plan is built', ['<b>Reduce mins</b> at low-ROS stores, stopping at presentation.', '<b>Prioritize</b> high ROS and high ST% stores.', '<b>Protect key sizes</b> with a curve built without markdown weeks.', '<b>Hold at DC</b>, released as stores reach target, or all of it if the markdown is delayed.', '<b>Stores added</b> are newly eligible and not under markdown.', '<b>S2S</b> only if net margin after transfer cost beats the source markdown margin.'], 0.3)}
     </>
   );
@@ -183,7 +183,7 @@ function useChips() {
   }
   if (step === 3) {
     const bk = S.bk || 'aa';
-    if (bk === 's2s') return { next: [['', 'Approve transfers', 'Creates transfer orders', A.s2sApprove], ['', 'Back to MD-aware plans', 'Release is next', () => A.bk('aa')]], ask: ['Why S2S for Cedar Corduroy Overshirt?', 'What does the transfer cost cover?'] };
+    if (bk === 's2s') return { next: [['', 'Approve transfers', 'Creates transfer orders', A.s2sApprove], ['', 'Back to Markdown-aware plans', 'Release is next', () => A.bk('aa')]], ask: ['Why S2S for Cedar Corduroy Overshirt?', 'What does the transfer cost cover?'] };
     if (bk === 'std') return { next: [['', 'Confirm no change', 'Closes these out', A.ovStd], ['', 'Review S2S transfers', 'Own approval', () => A.bk('s2s')]], ask: ['Why was Slate Merino Polo left alone?', 'What would it take to plan Slate Merino Polo?'] };
     return { next: [['', `Approve ${npass} passing plans`, 'Atlas and Alpine stay out', A.approvePassing], ['', 'Review S2S transfers', 'After the plans', () => A.bk('s2s')]], ask: ['What happens if I override?', 'Why are Atlas and Alpine flagged?', 'What if I wait a week?'] };
   }

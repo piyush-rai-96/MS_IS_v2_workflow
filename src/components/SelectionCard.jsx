@@ -3,7 +3,7 @@ import { useApp } from '../store.jsx';
 import { TRACKS, cartSummary, heldGroups, k, trackMax, trackStatus } from '../data.js';
 import { Btn, EASE, Num, Pill } from './ui.jsx';
 
-const NAMES = { noExt: 'Existing-store plans', withExt: 'Store-extension plans', s2s: 'Store transfers' };
+const NAMES = { noExt: 'Existing-store plans', withExt: 'Store-expansion plans', s2s: 'Store transfers' };
 const SUB = { noExt: '4 style-colors · no new stores', withExt: '5 style-colors · with the 6 new stores', s2s: '10 transfers · separate approval' };
 const COLOR = { noExt: 'var(--primary)', withExt: 'var(--pur-solid)', s2s: '#0D9488' };
 

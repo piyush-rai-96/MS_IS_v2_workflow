@@ -42,10 +42,10 @@ function NoExt() {
   const C = '28px minmax(160px,1.6fr) 74px 90px 130px 90px 160px';
   const clean = NOEXT.every((id) => (id === 'alpine' ? !S.cart.noExt[id] : S.cart.noExt[id]));
   return (
-    <Track idx={0} n={1} col={COL1} track="noExt" title="MD-Aware Plans · No Store Extension" sub="4 style-colors rebalanced strictly within existing eligible stores."
-      actions={<><Btn size="small" kind="secondary" onClick={() => A.cart('noExt:all', null, { label: 'Include all 4 No-Extension plans' })}>Include All 4</Btn>
+    <Track idx={0} n={1} col={COL1} track="noExt" title="Markdown-Aware Plans · No Store Expansion" sub="4 style-colors rebalanced strictly within existing eligible stores."
+      actions={<><Btn size="small" kind="secondary" onClick={() => A.cart('noExt:all', null, { label: 'Include all 4 No-Expansion plans' })}>Include All 4</Btn>
         <Btn size="small" kind={clean ? 'primary' : 'secondary'} onClick={() => A.cart('noExt:clean', null, { label: 'Include 3 clean, hold Alpine' })}>Include 3 Clean (Hold Alpine)</Btn>
-        <Btn size="small" kind="tertiary" onClick={() => A.cart('noExt:skip', null, { label: 'Skip No-Extension plans' })}>Skip</Btn></>}
+        <Btn size="small" kind="tertiary" onClick={() => A.cart('noExt:skip', null, { label: 'Skip No-Expansion plans' })}>Skip</Btn></>}
       head={{ cols: C, min: 760, labels: ['', 'STYLE-COLOR', 'MARKDOWN', 'UNITS', 'CAPACITY', 'NET', 'STATUS'] }}>
       {NOEXT.map(byId).map((p) => { const on = !!S.cart.noExt[p.id]; return (
         <Row key={p.id} on={on} cols={C}>
@@ -59,11 +59,11 @@ function NoExt() {
 
 function Seg({ value, disabled, onChange, id }) {
   return (
-    <div className={`seg2${disabled ? ' off' : ''}`} role="group" aria-label="Store extension">
+    <div className={`seg2${disabled ? ' off' : ''}`} role="group" aria-label="Store expansion">
       {['with', 'without'].map((m) => (
         <button key={m} className={value === m ? 'on' : ''} disabled={disabled} aria-pressed={value === m} onClick={() => onChange(m)}>
           {value === m && <motion.span layoutId={`seg-${id}`} className="seg2-bg" transition={{ type: 'spring', stiffness: 500, damping: 36 }} />}
-          <span>{m === 'with' ? 'With Extension' : 'Without'}</span>
+          <span>{m === 'with' ? 'With Expansion' : 'Without'}</span>
         </button>))}
     </div>
   );
@@ -74,11 +74,11 @@ function WithExt() {
   const C = '28px minmax(160px,1.4fr) 70px 196px 130px 80px 130px 110px';
   const all = (m) => WITHEXT.every((id) => S.cart.withExt[id] && extMode(S, byId(id)) === m);
   return (
-    <Track idx={1} n={2} col={COL2} track="withExt" title="MD-Aware Plans · With Store Extension" sub="5 style-colors, each runnable with or without 6 newly eligible stores matched on similar style-color ROS."
-      actions={<><Btn size="small" kind={all('with') ? 'primary' : 'secondary'} onClick={() => A.cart('withExt:allWith', null, { label: 'Include all With-Extension plans' })}>Include All With Extension</Btn>
+    <Track idx={1} n={2} col={COL2} track="withExt" title="Markdown-Aware Plans · With Store Expansion" sub="5 style-colors, each runnable with or without 6 newly eligible stores matched on similar style-color ROS."
+      actions={<><Btn size="small" kind={all('with') ? 'primary' : 'secondary'} onClick={() => A.cart('withExt:allWith', null, { label: 'Include all With-Expansion plans' })}>Include All With Extension</Btn>
         <Btn size="small" kind={all('without') ? 'primary' : 'secondary'} onClick={() => A.cart('withExt:allWithout', null, { label: 'Include all plans without extension' })}>Include All Without Extension</Btn>
-        <Btn size="small" kind="tertiary" onClick={() => A.cart('withExt:skip', null, { label: 'Skip With-Extension plans' })}>Skip</Btn></>}
-      head={{ cols: C, min: 900, labels: ['', 'STYLE-COLOR', 'MARKDOWN', 'STORE EXTENSION', 'UNITS · STORES', 'NET', 'EXTENSION LIFT', 'STATUS'] }}>
+        <Btn size="small" kind="tertiary" onClick={() => A.cart('withExt:skip', null, { label: 'Skip With-Expansion plans' })}>Skip</Btn></>}
+      head={{ cols: C, min: 900, labels: ['', 'STYLE-COLOR', 'MARKDOWN', 'STORE EXPANSION', 'UNITS · STORES', 'NET', 'EXTENSION LIFT', 'STATUS'] }}>
       {WITHEXT.map(byId).map((p) => {
         const on = !!S.cart.withExt[p.id], m = extMode(S, p), ext = hasExt(p), lift = extLift(p);
         return (
@@ -167,7 +167,7 @@ function Summary() {
   const exe = [], std = [], pend = [];
   const addT = (label, ids, c, tk) => { const on = ids.filter((id) => c[id]), off = ids.filter((id) => !c[id]); const nm = (a) => a.map((id) => byId(id).n1.split(' ')[0]).join(', ');
     if (on.length) exe.push(`${label}: ${nm(on)}`); if (off.length) (trackStatus(S, tk)[0] === 'Pending review' ? pend : std).push(`${label}: ${nm(off)}`); };
-  addT('No-Extension', NOEXT, S.cart.noExt, 'noExt'); addT('With-Extension', WITHEXT, S.cart.withExt, 'withExt'); addT('S2S', S2SIDS, S.cart.s2s, 's2s');
+  addT('No-Expansion', NOEXT, S.cart.noExt, 'noExt'); addT('With-Expansion', WITHEXT, S.cart.withExt, 'withExt'); addT('S2S', S2SIDS, S.cart.s2s, 's2s');
   return (
     <motion.div className="csum" initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.45, ease: EASE }}>
       <div className="csum-h"><b>Combined Release Summary</b><span className="live"><i />Live</span><div style={{ flex: 1 }} />
@@ -190,7 +190,7 @@ function FinalizeSection() {
   const m = cartSummary(S), hg = heldGroups(S);
   const lines = [];
   if (m.sNo.length) lines.push(['Existing-store plans', `${m.sNo.length} style-colors`, m.sNo.reduce((a, p) => a + itemVal(S, 'noExt', p.id), 0)]);
-  if (m.sWith.length) lines.push(['Store-extension plans', `${m.sWith.length} style-colors · ${m.stores ? m.stores + ' new stores' : 'existing stores only'}`, m.sWith.reduce((a, p) => a + itemVal(S, 'withExt', p.id), 0)]);
+  if (m.sWith.length) lines.push(['Store-expansion plans', `${m.sWith.length} style-colors · ${m.stores ? m.stores + ' new stores' : 'existing stores only'}`, m.sWith.reduce((a, p) => a + itemVal(S, 'withExt', p.id), 0)]);
   if (m.sS.length) lines.push(['Store transfers', `${m.transfers} transfers`, m.sS.reduce((a, p) => a + itemVal(S, 's2s', p.id), 0)]);
   return (
     <motion.section className="osec ws fin4" style={{ '--c': 'var(--grn)' }} initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, ease: EASE, delay: 0.4 }}>

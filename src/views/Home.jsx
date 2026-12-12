@@ -1,10 +1,15 @@
 import { motion } from 'framer-motion';
 import { useApp } from '../store.jsx';
 import { anyReleased, committedNet, unreleasedGroups, COL1, COL2, COL3, PLANS, J, fmt, k, s2sCount, s2sNet, sum, s2sRows, SPEC_MAX, PORTFOLIO } from '../data.js';
-import { STYLE_COLORS_TOTAL, DAYS_TO_FIRST, PLANS_READY, DATE_EXTENSION_PLANS } from '../demoData.js';
+import { STYLE_COLORS_TOTAL, DAYS_TO_FIRST, PLANS_READY, DATE_EXTENSION_PLANS, DATE_EXT_RANGE } from '../demoData.js';
 import { Btn, EASE, Icon, Num, P, Pill } from '../components/ui.jsx';
 import { Composer } from '../components/Chat.jsx';
 import AlertShell from '../components/AlertShell.jsx';
+import { buildRows, evaluateRows, exposureOf } from '../styleModel.js';
+
+/* end-of-life exposure for the full plan, so the single alert speaks about both stock that runs short and stock that will outlast its markdown */
+const XPO = exposureOf(evaluateRows(buildRows(), ['aa', 'ext', 's2s', 'md'], null));
+const n0 = (n) => Math.round(n).toLocaleString('en-US');
 
 const up = (d = 0) => ({ initial: { opacity: 0, y: 18 }, animate: { opacity: 1, y: 0 }, transition: { duration: 0.6, ease: EASE, delay: d } });
 
@@ -30,11 +35,11 @@ function L1Card() {
 
   return (
     <div className="as-wrap" data-card="l1">
-      <AlertShell cls="mp" num="01" tag="Markdown Prevention" tagIcon={P.tag} status={S.mdReq && !S.ids.length ? `${S.mdReq.ids.length} date requests sent to MarkSmart` : life ? status[0] : `First MD in ${DAYS_TO_FIRST} days`} statusCls={S.mdReq && !S.ids.length ? 'blue' : life ? status[1] : 'warn'}
+      <AlertShell cls="mp" num="01" tag="End-of-Life Inventory" tagIcon={P.tag} status={S.mdReq && !S.ids.length ? `${S.mdReq.ids.length} date extension flags sent to MarkSmart` : life ? status[0] : `First MD in ${DAYS_TO_FIRST} days`} statusCls={S.mdReq && !S.ids.length ? 'blue' : life ? status[1] : 'warn'}
         title="Protect Full-Price Selling" sub="Markdowns land soon. Act now."
-        lead={`<b>${STYLE_COLORS_TOTAL} style-colors</b> go on markdown over the next ${PORTFOLIO.horizonWeeks} weeks`}
-        metrics={[['Projected net benefit', `+$${SPEC_MAX.toFixed(1)}K`, 'good'], ['Sell-through', `${PORTFOLIO.baseST}% → ${PORTFOLIO.baseST + PORTFOLIO.fullLiftPts}%`], ['Plans ready', String(PLANS_READY)], ['Date extensions', String(DATE_EXTENSION_PLANS.length)]]}
-        callout={`<b>${DATE_EXTENSION_PLANS.length} style-colors</b> can still end up in excess. Iris recommends extending their markdown dates.`}
+        lead={`<b>${STYLE_COLORS_TOTAL} style-colors</b> go on markdown over the next ${PORTFOLIO.horizonWeeks} weeks across all ${PORTFOLIO.stores} stores. About <b>${n0(XPO.before)} units</b> would still be unsold when the markdowns start.`}
+        metrics={[['Projected net benefit', `+$${SPEC_MAX.toFixed(1)}K`, 'good'], ['Sell-through', `${PORTFOLIO.baseST}% → ${PORTFOLIO.baseST + PORTFOLIO.fullLiftPts}%`], ['Unsold at markdown', `${n0(XPO.before)} → ${n0(XPO.after)} units`], ['Date extension flagged', `${DATE_EXTENSION_PLANS.length} style-colors`]]}
+        callout={`One plan covers stock that is running short and stock that will outlast its markdown: allocation changes, transfers and store expansion now, and <b>${DATE_EXTENSION_PLANS.length} style-colors</b> flagged for a markdown date extension that MarkSmart decides.`}
         footer="Iris · Prepared 12 min ago"
         links={!life && <span className="as-links"><button onClick={A.snooze}>Snooze</button><span>·</span><button onClick={A.dismiss}>Dismiss</button></span>}
         cta={life ? (partial ? 'Review remaining plans' : 'Follow the release') : `Unlock +$${SPEC_MAX.toFixed(1)}K Net Benefit`}

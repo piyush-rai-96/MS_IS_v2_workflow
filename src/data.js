@@ -1,5 +1,5 @@
 import { ANSWERS, ALIAS_Q } from './report.js';
-import { PLANS, DEFAULT_SEL, J, ECON, ECON_DEFAULT, SIMN, AAS, STDM, STDR, RSN, NOEXT, WITHEXT, S2SIDS, SPEC_NO, SPEC_EXT, SPEC_S2S, SPEC_MAX, PORTFOLIO, CAPACITY, STANDARD } from './demoData.js';
+import { MD, PLANS, DEFAULT_SEL, J, ECON, ECON_DEFAULT, SIMN, AAS, STDM, STDR, RSN, NOEXT, WITHEXT, S2SIDS, SPEC_NO, SPEC_EXT, SPEC_S2S, SPEC_MAX, PORTFOLIO, CAPACITY, STANDARD } from './demoData.js';
 export { PLANS, DEFAULT_SEL, J, ECON, ECON_DEFAULT, SIMN, AAS, STDM, STDR, RSN, NOEXT, WITHEXT, S2SIDS, SPEC_NO, SPEC_EXT, SPEC_S2S, SPEC_MAX };
 export { PORTFOLIO, CAPACITY, STANDARD };
 /* Pure helpers for the Iris markdown loop. The raw tables live in demoData.js (edit data there). All values are illustrative. */
@@ -94,7 +94,7 @@ export function pfRows(D) {
   return [
     ['Total units allocated', fmt(f.uB), fmt(f.uMD), '−' + fmt(f.uB - f.uMD) + ' held at DC by design'],
     ['Stores allocated', fmt(f.stB), fmt(f.stM), '+' + f.added + ' stores added'],
-    ['Style-colors allocated', '12', '12', '9 MD-aware · 3 standard'],
+    ['Style-colors allocated', '12', '12', '9 Markdown-aware · 3 standard'],
     ['Demand requirement to markdown dates', fmt(f.dem) + ' units', fmt(f.dem) + ' units', 'Same demand'],
     ['Demand unfulfilled at stores', fmt(f.unfB) + ' units (' + pc(f.unfB, f.dem) + ')', fmt(f.unfM) + ' units (' + pc(f.unfM, f.dem) + ')', `<span class="net">−${dn.toFixed(1)} pts</span>`],
     ['DC remaining', fmt(f.dcB), fmt(f.dcM), '+' + fmt(f.dcM - f.dcB) + ' held for later release'],
@@ -115,14 +115,14 @@ const BASE_ANSWERS = {
   'How was updated ST% calculated?': 'On the committed positions, with the same forecast model MarkSmart uses, so both products show the same number.',
   'Why recommend a delay for Atlas?': 'Atlas gains 12 points of ST% with high confidence. A later date gives a longer full-price window. MarkSmart makes the final call.',
   'What changes in the next run?': 'I read strategy v4. Delayed styles get a longer full-price window and replenishment resumes within capacity. Depth cuts are checked for leftover excess. Cancelled markdowns go back to the standard allocation.',
-  'Show original vs revised': "Atlas moves from 14 Dec to 28 Dec at 40% depth. Meridian keeps 21 Dec but goes from 40% to 30%. Summit's markdown is cancelled. The table shows every style-color.",
-  'What if I wait a week?': 'The 14 Dec group loses the most. Stock released later has less time to land and sell before the markdown, so the benefit on Atlas, Harbor and Ridge shrinks first and the DC hold has less room to work. The 21 and 28 Dec plans can wait longer. If you need to wait, approve the 14 Dec group now and leave the rest.',
+  'Show original vs revised': `Atlas moves from ${MD[14]} to ${MD[28]} at 40% depth. Meridian keeps ${MD[21]} but goes from 40% to 30%. Summit's markdown is cancelled. The table shows every style-color.`,
+  'What if I wait a week?': `The ${MD[14]} group loses the most. Stock released later has less time to land and sell before the markdown, so the benefit on Atlas, Harbor and Ridge shrinks first and the DC hold has less room to work. The 21 and ${MD[28]} plans can wait longer. If you need to wait, approve the ${MD[14]} group now and leave the rest.`,
   'How safe are the stores added?': 'They are the least proven part of the plan. These stores were not eligible and are not under markdown, so there is less sell history. I only added them where the style-color has healthy ROS and the store has room, at the minimum viable quantity. Treat them as medium confidence, and untick any in the review.',
   'What happens when I finalize?': 'Stock for the approved plans is released and committed, transfer orders are created for approved transfers, and ST% is recomputed on the finalized positions only. Then MarkSmart is alerted with a recommendation for each plan. You follow all of it in the release tracker.',
   'Can I undo this?': 'Until you finalize, yes: every decision on this page can still change. After release, stock is committed. You could still pause a style-color in MarkSmart, but the allocation itself does not roll back.',
   'What if I include Atlas and Alpine?': 'Review them first, take my redirect for the capacity overflow, and approve them. They then join the other 7 and the held count drops to zero. Your ST% estimate returns to about 61%.',
   'What does the transfer cost cover?': "Freight and handling for each store-to-store move, plus the sales lost while stock is in transit. I count it before the margin test, so every transfer already clears the source store's markdown margin after paying it.",
-  'What if I reject the transfers?': 'Nothing else changes. The stock stays in the discounted stores and sells down through the markdown. You give up the projected S2S benefit and the ST% point it adds, and the MD-aware plans are unaffected.',
+  'What if I reject the transfers?': 'Nothing else changes. The stock stays in the discounted stores and sells down through the markdown. You give up the projected S2S benefit and the ST% point it adds, and the Markdown-aware plans are unaffected.',
   'What would it take to plan Slate Merino Polo?': 'Its margin gain needs to clear your minimum after cost. A larger demand forecast or a deeper planned markdown would do it, and the next daily run will re-check it automatically.',
   'Why does the recompute take time?': 'It is a full forecast re-run, not a lookup. I rebuild store-level demand on the committed quantities, re-run sell-through to each markdown date, and check confidence per style-color. Doing it on real positions is what keeps the number the same on both sides.',
   'What does MarkSmart receive?': 'One alert per style-color: strategy ID and version, baseline and recomputed ST%, units moved, confidence, and a recommendation to delay the markdown or reduce depth. It is advisory. MarkSmart applies its own rules.',
@@ -132,7 +132,7 @@ const BASE_ANSWERS = {
 export function answer(q, D) {
   q = ALIAS_Q[q] || q;
   if (q === 'Where does each plan stand?') return 'Every approved plan is committed or in transit. Open the release tracker for the live status.';
-  if (q === 'How do the plans compare with the base plan?') { const f = D.pf(); return `Against the base plan, the MD-aware plans allocate ${fmt(f.uMD)} units instead of ${fmt(f.uB)} (the difference is held at the DC by design), reach ${f.added} more stores, and cut unfulfilled store demand from ${pc(f.unfB, f.dem)} to ${pc(f.unfM, f.dem)}. ST% moves from 54% to 61% as an estimate.`; }
+  if (q === 'How do the plans compare with the base plan?') { const f = D.pf(); return `Against the base plan, the Markdown-aware plans allocate ${fmt(f.uMD)} units instead of ${fmt(f.uB)} (the difference is held at the DC by design), reach ${f.added} more stores, and cut unfulfilled store demand from ${pc(f.unfB, f.dem)} to ${pc(f.unfM, f.dem)}. ST% moves from 54% to 61% as an estimate.`; }
   if (q === 'What drives the plan value?') { const t = D.topShare(); return `Three style-colors, <b>${t.n.join(', ')}</b>, carry about ${t.pct}% of the plan value. They are the high-volume, high-ROS styles, so even a small shift in where stock sits moves a lot of full-price sales. The rest is spread thinly, which is why I would not spend review time on the smaller plans first.`; }
   if (q === 'Which style-colors moved most vs the estimate?') { const d = D.stAgg().ap.map((p) => ({ n: p.n1, d: p.to - est2(p)[1] })).sort((a, b) => b.d - a.d); return `<b>${d[0].n}</b> moved most above its estimate (${d[0].d >= 0 ? '+' : '−'}${Math.abs(d[0].d)} pts) and <b>${d[d.length - 1].n}</b> moved least (${d[d.length - 1].d >= 0 ? '+' : '−'}${Math.abs(d[d.length - 1].d)} pts). Differences come from stock that reached stores in full versus what the plan assumed.`; }
   return BASE_ANSWERS[q] || ANSWERS[q] || 'In this prototype I answer the suggested questions. Pick one below.';
@@ -141,12 +141,12 @@ export function answer(q, D) {
 /* ---------- guided stage info (step 2 left rail) ---------- */
 export function stageInfo(D) {
   const f = D.pf(), pn = sum(PLANS, D.pnet), sn = s2sNet(), ps = s2sRows(), npass = PLANS.filter((p) => !p.warn).length;
-  const early = PLANS.filter((p) => p.md === '14 Dec'), eS = Math.round((sum(early, D.pnet) / pn) * 100);
+  const early = PLANS.filter((p) => p.md === `${MD[14]}`), eS = Math.round((sum(early, D.pnet) / pn) * 100);
   const top = ps.slice().sort((x, y) => (y.net * u3(y)) / y.units - (x.net * u3(x)) / x.units)[0];
   const F = D.finalNums();
   return {
-    plans: { col: COL1, t: 'MD-aware plans', sub: '9 style-colors · ' + k(pn), sec: 0,
-      on: 'Section 1 on the right: base plan vs MD-aware plan.',
+    plans: { col: COL1, t: 'Markdown-aware plans', sub: '9 style-colors · ' + k(pn), sec: 0,
+      on: 'Section 1 on the right: base plan vs Markdown-aware plan.',
       look: [`<b>Demand unfulfilled</b> drops from ${pc(f.unfB, f.dem)} to ${pc(f.unfM, f.dem)}. This is the real win. The ST% jump follows from it.`, `<b>DC remaining</b> rises by ${fmt(f.dcM - f.dcB)} units. That is the hold lever working, not leftover stock. It releases as stores reach target.`, `<b>The 14 Dec group</b> (Atlas, Harbor, Ridge) is about ${eS}% of the value and marks down first, so start there.`],
       watch: '<b>Capacity check:</b> Atlas and Alpine each overflow one store. It is a soft limit. I would redirect 18 and 12 units, and both stay out of Approve all passing.',
       dod: `Approve the ${npass} that pass, then decide Atlas and Alpine in the review.` },
@@ -162,7 +162,7 @@ export function stageInfo(D) {
       dod: 'Confirm to close these out. Nothing is released.' },
     final: { col: COL2, t: 'Finalize & release', sub: 'Summary, then release', sec: 3,
       on: 'Section 4 on the right: the combined final position.',
-      look: [`<b>Released:</b> ${F.sel.length} MD-aware plans, ${fmt(F.units)} units, with ${fmt(F.dc)} held at the DC.`, `<b>S2S:</b> ${F.s2 ? s2sCount() + ' transfers become transfer orders.' : 'rejected, so no transfers are created.'}`, '<b>After release,</b> ST% is recomputed on finalized positions and only then goes to MarkSmart.'],
+      look: [`<b>Released:</b> ${F.sel.length} Markdown-aware plans, ${fmt(F.units)} units, with ${fmt(F.dc)} held at the DC.`, `<b>S2S:</b> ${F.s2 ? s2sCount() + ' transfers become transfer orders.' : 'rejected, so no transfers are created.'}`, '<b>After release,</b> ST% is recomputed on finalized positions and only then goes to MarkSmart.'],
       watch: F.held ? `<b>Not included:</b> ${F.held} flagged plans stay at standard allocation. Holding them lowers the ST% estimate from 61% to ${F.end}%.` : '<b>Nothing is held.</b> All 9 plans go out together.',
       dod: 'Finalize and release. I will take you to the release tracker.' },
   };
@@ -181,7 +181,7 @@ export const extLift = (p) => (SPEC_EXT[p.id] ? SPEC_EXT[p.id][0] - SPEC_EXT[p.i
 export const extMode = (S, p) => (S.cart.extMode[p.id] === 'without' ? 'without' : 'with');
 
 export const f1 = (x) => Math.round(x * 10) / 10;
-export const TRACKS = { noExt: { ids: NOEXT, name: 'Existing-store plans', unit: 'styles' }, withExt: { ids: WITHEXT, name: 'Store-extension plans', unit: 'styles' }, s2s: { ids: S2SIDS, name: 'Store transfers', unit: 'transfers' } };
+export const TRACKS = { noExt: { ids: NOEXT, name: 'Existing-store plans', unit: 'styles' }, withExt: { ids: WITHEXT, name: 'Store-expansion plans', unit: 'styles' }, s2s: { ids: S2SIDS, name: 'Store transfers', unit: 'transfers' } };
 export const TR = { noExt: [NOEXT, 0], withExt: [WITHEXT, 1], s2s: [S2SIDS, 2] };
 const modeOf = (S, p, t) => (t === 'withExt' ? extMode(S, p) : 'without');
 export const itemVal = (S, t, id) => (t === 'noExt' ? SPEC_NO[id] : t === 'withExt' ? SPEC_EXT[id][S && S.cart.extMode[id] === 'without' ? 1 : 0] : SPEC_S2S[id]);
@@ -268,7 +268,7 @@ function setTrack(n, t, on, mode) {
 export const PRESETS = [
   { id: 'full', label: '✦ Full Optimal', sub: 'All 3', run: (n) => { setTrack(n, 'noExt', true); setTrack(n, 'withExt', true, 'with'); setTrack(n, 's2s', true); } },
   { id: 'aa', label: 'AA Only — Skip S2S', run: (n) => { setTrack(n, 'noExt', true); setTrack(n, 'withExt', true, 'with'); setTrack(n, 's2s', false); } },
-  { id: 'noext', label: 'No Store Extensions', run: (n) => { setTrack(n, 'noExt', true); setTrack(n, 'withExt', true, 'without'); setTrack(n, 's2s', true); } },
+  { id: 'noext', label: 'No Store Expansions', run: (n) => { setTrack(n, 'noExt', true); setTrack(n, 'withExt', true, 'without'); setTrack(n, 's2s', true); } },
   { id: 's2sonly', label: 'S2S Transfers Only', run: (n) => { setTrack(n, 'noExt', false); setTrack(n, 'withExt', false); setTrack(n, 's2s', true); } },
 ];
 export function presetNet(S, pr) { const n = structuredClone(S); pr.run(n); return cartSummary(n).net; }
@@ -288,7 +288,7 @@ export function applyCart(n, type, arg) {
   c.skip[track] = false;
   ids.forEach((id) => { if (lock(id)) return; c[track][id] = what === 'clean' ? id !== 'alpine' : true; if (what === 'allWith') c.extMode[id] = 'with'; if (what === 'allWithout') c.extMode[id] = 'without'; });
 }
-BASE_ANSWERS['What if I skip store extension?'] = 'You keep the rebalance inside existing stores and give up the lift from stores added. Extension carries the least sell history, so skipping it is the safer call where confidence is medium. Toggle it per style-color on the right.';
+BASE_ANSWERS['What if I skip store expansion?'] = 'You keep the rebalance inside existing stores and give up the lift from stores added. Expansion carries the least sell history, so skipping it is the safer call where confidence is medium. Toggle it per style-color on the right.';
 const capOf = (id) => CAPACITY.find((c) => c.planId === id);
 BASE_ANSWERS['Why are Atlas and Alpine flagged?'] = `Both put more stock into one store than it can hold. <b>Atlas:</b> Store ${capOf('atlas').store} is over by ${capOf('atlas').units} units, and Store ${capOf('atlas').redirectTo} is the next best fit. <b>Alpine:</b> Store ${capOf('alpine').store} is over by ${capOf('alpine').units}, next best Store ${capOf('alpine').redirectTo}. These are soft limits. My pick is the redirect in both cases, because the next-best store has similar ROS and the overflow is small.`;
 BASE_ANSWERS['Why hold Alpine?'] = `Alpine puts ${capOf('alpine').units} more units into Store ${capOf('alpine').store} than it can hold. Holding it keeps the other three clean while you decide whether to redirect to Store ${capOf('alpine').redirectTo} or override.`;

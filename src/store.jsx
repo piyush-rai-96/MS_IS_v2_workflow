@@ -10,7 +10,7 @@ let uid = 1;
 const clone = (s) => structuredClone(s);
 
 function doApprove(s, ids, all) { s.approved = true; s.ids = ids; s.approveAll = !!all; s.t = 0; }
-const GNAME = { noExt: 'Existing-store plans', withExt: 'Store-extension plans', s2s: 'Store transfers' };
+const GNAME = { noExt: 'Existing-store plans', withExt: 'Store-expansion plans', s2s: 'Store transfers' };
 function buildCard(S2, kind, title, lead, note) {
   const sm = cartSummary(S2);
   const segs = ['noExt', 'withExt', 's2s'].map((t) => {
@@ -29,7 +29,7 @@ function commit(n) {
   n.eff = {}; sm.batchIds.forEach((id) => { n.eff[id] = effST(n, byId(id)); });
   const parts = [];
   if (sm.sNo.length) parts.push(sm.sNo.length === 4 ? 'the existing-store plans' : `${sm.sNo.length} existing-store plans`);
-  if (sm.sWith.length) parts.push(`the store-extension plans (${sm.sWith.every((p) => n.cart.extMode[p.id] === 'without') ? 'without the new stores' : 'with the new stores'})`);
+  if (sm.sWith.length) parts.push(`the store-expansion plans (${sm.sWith.every((p) => n.cart.extMode[p.id] === 'without') ? 'without the new stores' : 'with the new stores'})`);
   if (sm.sS.length) parts.push(sm.sS.length === 4 ? 'the store transfers' : `${sm.transfers} store transfers`);
   n.batchLabel = { text: parts.join(' + '), net: sm.net };
   const held = heldGroups(n);
@@ -37,7 +37,7 @@ function commit(n) {
     pass: n.pass, net: sm.net, unique: sm.unique, st: sm.st, segs: buildCard(n, '', '', '', '').segs,
     items: [
       ...(sm.sNo.length ? [{ name: 'Existing-store plans', detail: `${sm.sNo.length} style-colors · no new stores`, val: sum(sm.sNo, (p) => itemVal(n, 'noExt', p.id)) }] : []),
-      ...(sm.sWith.length ? [{ name: 'Store-extension plans', detail: `${sm.sWith.length} style-colors · ${sm.sWith.every((p) => n.cart.extMode[p.id] === 'without') ? 'existing stores only' : sm.stores + ' new stores'}`, val: sum(sm.sWith, (p) => itemVal(n, 'withExt', p.id)) }] : []),
+      ...(sm.sWith.length ? [{ name: 'Store-expansion plans', detail: `${sm.sWith.length} style-colors · ${sm.sWith.every((p) => n.cart.extMode[p.id] === 'without') ? 'existing stores only' : sm.stores + ' new stores'}`, val: sum(sm.sWith, (p) => itemVal(n, 'withExt', p.id)) }] : []),
       ...(sm.sS.length ? [{ name: 'Store transfers', detail: `${sm.transfers} transfers · ${sum(sm.sS, u3)} units`, val: sum(sm.sS, (p) => itemVal(n, 's2s', p.id)) }] : []),
     ],
     held: held.map((g) => ({ name: TRACKS[g.t].name, detail: `${g.n} ${g.unit}`, val: g.val })),
@@ -53,11 +53,11 @@ function cartMsg(type, arg, S2) {
   let a;
   if (track === 'preset') a = `Applied the ${PRESETS.find((p) => p.id === what).label.replace('✦ ', '')} scope: ${sm.unique} unique style-colors impacted.`;
   else if (track === 'solo') a = `Staged only ${TRACKS[what].name}; the other two workstreams are held on standard allocation.`;
-  else if (what === 'skip') a = track === 'noExt' ? 'Held the No-Extension plans, so those 4 stay on standard allocation.' : track === 'withExt' ? 'Held the With-Extension plans, so those 5 stay on standard allocation.' : 'Held the S2S transfers, so stock stays where it is and sources keep their markdown.';
+  else if (what === 'skip') a = track === 'noExt' ? 'Held the No-Expansion plans, so those 4 stay on standard allocation.' : track === 'withExt' ? 'Held the With-Expansion plans, so those 5 stay on standard allocation.' : 'Held the S2S transfers, so stock stays where it is and sources keep their markdown.';
   else if (what === 'row') a = `Updated: ${arg.v ? 'included' : 'moved to standard'} ${nameOf(arg.id)}.`;
-  else if (what === 'mode') a = `Updated: ${nameOf(arg.id)} now runs ${arg.m === 'with' ? 'with' : 'without'} store extension.`;
-  else if (track === 'noExt') { const k2 = sm.sNo.length, held = NOEXT.filter((id) => !S2.cart.noExt[id]).map(nameOf); a = `Updated: Included ${k2} of 4 No-Extension plans (${kf(sum(sm.sNo, (p) => planNet(p, 'without')))})${held.length ? ' and held ' + held.join(', ') + (held.includes('Alpine Fleece Vest') ? ' due to its +12u Store 0213 capacity warning' : '') : ''}.`; }
-  else if (track === 'withExt') a = `Updated: Included all ${sm.sWith.length} With-Extension plans ${what === 'allWithout' ? 'without' : 'with'} store extension, ${what === 'allWithout' ? 'so no new stores are added' : `adding ${sm.stores} new stores`}.`;
+  else if (what === 'mode') a = `Updated: ${nameOf(arg.id)} now runs ${arg.m === 'with' ? 'with' : 'without'} store expansion.`;
+  else if (track === 'noExt') { const k2 = sm.sNo.length, held = NOEXT.filter((id) => !S2.cart.noExt[id]).map(nameOf); a = `Updated: Included ${k2} of 4 No-Expansion plans (${kf(sum(sm.sNo, (p) => planNet(p, 'without')))})${held.length ? ' and held ' + held.join(', ') + (held.includes('Alpine Fleece Vest') ? ' due to its +12u Store 0213 capacity warning' : '') : ''}.`; }
+  else if (track === 'withExt') a = `Updated: Included all ${sm.sWith.length} With-Expansion plans ${what === 'allWithout' ? 'without' : 'with'} store expansion, ${what === 'allWithout' ? 'so no new stores are added' : `adding ${sm.stores} new stores`}.`;
   else a = `Updated: Approved all ${sm.transfers} S2S transfers across ${sm.sS.length} style-colors, moving ${sm.sS.reduce((x, p) => x + u3(p), 0)} units to full-price stores.`;
   return `${a} Your Combined Release Summary is updated on the right: ${kf(sm.net)} of ${kf(sm.max)} max.`;
 }
@@ -80,7 +80,7 @@ function doGo(s, n) {
 }
 
 const BKI = {
-  aa: ['Show the MD-aware plans', 'Work top-down. Harbor and Ridge are clean, Atlas needs its capacity call first. The stores added carry the lowest confidence, so check those inside each style-color before you approve.'],
+  aa: ['Show the Markdown-aware plans', 'Work top-down. Harbor and Ridge are clean, Atlas needs its capacity call first. The stores added carry the lowest confidence, so check those inside each style-color before you approve.'],
   std: ['Show the no-change plans', 'No money decision here. The only style-color here is Slate Merino Polo: its margin gain after cost is below your minimum, so Iris leaves it on standard allocation and re-checks it in the next run.'],
 };
 function bkInsight(b) {
@@ -99,6 +99,7 @@ export function AppProvider({ children }) {
   const [demo, setDemo] = useState({ on: true, open: false });
   const [xf, setXf] = useState(null);
   const [agent, setAgent] = useState(null);
+  const [agentAuto, setAgentAuto] = useState(false);
   const ref = useRef(S); ref.current = S;
   const D = useMemo(() => derive(S), [S]);
 
@@ -126,7 +127,7 @@ export function AppProvider({ children }) {
     el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.classList.remove('qflash'); void el.offsetWidth; el.classList.add('qflash');
   }, 60);
 
-  const GN = { noExt: 'the existing-store plans', withExt: 'the store-extension plans', s2s: 'the store transfers' };
+  const GN = { noExt: 'the existing-store plans', withExt: 'the store-expansion plans', s2s: 'the store transfers' };
   const actionReply = (type, S2) => {
     const sm = cartSummary(S2), hg = heldGroups(S2);
     const kf2 = (x) => '+$' + x.toFixed(1) + 'K';
@@ -328,6 +329,6 @@ export function AppProvider({ children }) {
     return () => clearTimeout(id);
   }, [S.step, S.snd, upd]);
 
-  const value = useMemo(() => ({ S, D, A, toast, celebrate, appSwitch, demo, setDemo, xf, setXf, agent, setAgent, setAppSwitch, nameOf, byId, fmt }), [S, D, A, toast, celebrate, appSwitch, demo, xf, agent]);
+  const value = useMemo(() => ({ S, D, A, toast, celebrate, appSwitch, demo, setDemo, xf, setXf, agent, setAgent, agentAuto, setAgentAuto, setAppSwitch, nameOf, byId, fmt }), [S, D, A, toast, celebrate, appSwitch, demo, xf, agent, agentAuto]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

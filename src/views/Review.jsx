@@ -221,9 +221,9 @@ export default function Review() {
     <>
       <RHead tag="MARKDOWN-AWARE ALLOCATION" title="Auto Allocation run 30 Nov" right={<>Projected net benefit <b style={{ color: 'var(--grn-fg)' }}>+$38.4K</b> after transfer cost and lost sales</>} />
       <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-        <SecCard id="aa" col={COL1} on={bk === 'aa'} onClick={() => A.bk('aa')} title="MD-aware plans by Auto Allocation" sub="Per Auto Allocation run, style-color, then store detail. Stores added sit inside the style-color." big={`<b>9 plans</b> · incl. ${sa} stores added`} small={`Net margin ${k(sum(PLANS, D.pnet))} projected`} />
+        <SecCard id="aa" col={COL1} on={bk === 'aa'} onClick={() => A.bk('aa')} title="Markdown-aware plans by Auto Allocation" sub="Per Auto Allocation run, style-color, then store detail. Stores added sit inside the style-color." big={`<b>9 plans</b> · incl. ${sa} stores added`} small={`Net margin ${k(sum(PLANS, D.pnet))} projected`} />
         <SecCard id="s2s" col={COL3} on={bk === 's2s'} onClick={() => A.bk('s2s')} title="S2S transfers" sub="Separate review path with its own gate, cost and approval." big={`<b>${s2sCount()} transfers</b> · ${tc} style-colors`} small={`Net benefit ${k(s2sNet())} projected`} />
-        <SecCard id="std" col="var(--gry)" on={bk === 'std'} onClick={() => A.bk('std')} title="Standard allocation retained" sub="Styles with no MD-aware plan, each with its reason." big="<b>1 style</b>" small="Where repositioning did not pay" />
+        <SecCard id="std" col="var(--gry)" on={bk === 'std'} onClick={() => A.bk('std')} title="Standard allocation retained" sub="Styles with no Markdown-aware plan, each with its reason." big="<b>1 style</b>" small="Where repositioning did not pay" />
       </div>
       <AnimatePresence mode="wait" initial={false}>
         <motion.div key={bk} style={{ display: 'flex', flexDirection: 'column', gap: 14 }} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.28, ease: EASE }}>

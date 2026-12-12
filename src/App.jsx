@@ -11,7 +11,6 @@ import Review from './views/Review.jsx';
 import Release from './views/Release.jsx';
 import { MsAlert, MsDecision } from './views/MarkSmart.jsx';
 import MsApp from './views/MsApp.jsx';
-import XApp from './views/Excess.jsx';
 import DemoGuide, { DemoPill } from './components/DemoGuide.jsx';
 import AgentChat from './components/AgentChat.jsx';
 
@@ -146,7 +145,7 @@ export default function App() {
       <Header title={ms || agent === 'ms' || (xf && xf.app === 'ms') ? 'MarkSmart' : 'InventorySMART'} userName="Chris" showNotificationIcon notificationIndicator={S.step <= 2} showHelpIcon showMessageIcon showChatBotIcon avatarType="withoutPicture" avatarProps={{ label: 'Chris' }}
         dropMenuOptions={[{ label: 'Profile', onClick: () => {} }, { label: 'Logout', onClick: () => {} }]} handleLogoClick={() => { setXf(null); setAgent(null); A.go(1); }} handleNotificationClick={() => A.go(2)} handleChatBotClick={() => A.go(1)} />
       <div className="stage">
-        {agent ? <AgentChat key={agent} kind={agent} onBack={() => setAgent(null)} /> : xf ? <XApp /> : <>
+        {agent ? <AgentChat key={agent} kind={agent} onBack={() => setAgent(null)} /> : <>
         <FlowBar />
         <div className={`frame${ms ? ' ms-theme' : ''}`}>
           {!ms && S.step > 1 && (

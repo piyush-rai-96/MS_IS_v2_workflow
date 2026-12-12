@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { dayLabel } from '../demoData.js';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useApp } from '../store.jsx';
 import { Spot } from '../components/DemoGuide.jsx';
@@ -14,8 +15,10 @@ const split = (total, w) => {
   for (let i = 0; r > 0; i = (i + 1) % out.length, r--) out[i]++;
   return out;
 };
-const TODAY = 2; /* 2 Dec 2026 */
-const CHECK = 'Dec 16';
+const TODAY = 2; /* the story starts two days in, so MDS offsets already count from today */
+/* month-first labels that roll with the real date */
+const dl = (off) => { const [dd, mm] = dayLabel(off).split(' '); return `${mm} ${dd}`; };
+const CHECK = dl(14);
 
 const LV = {
   R1: { t: 'Lower the store minimum and hold replenishment', s: 'Lower store minimums', ask: 'Lower the minimums where stock is already too high', sys: 'IS', w: 40, why: 'Stops more stock landing in a store that already cannot sell it through at full price.', tr: 0 },
@@ -28,7 +31,7 @@ const LV = {
 const DEST = { '2c-i': 'Store #208 Atlanta · High ROS', '2c-ii': 'E-commerce fulfilment', '2b-i': 'Wave 2: Stores #208, #211, #224', '2b-ii': 'New stores #301, #305, #312' };
 const NAMES = ['Atlas Quilted Jacket', 'Harbor Fleece Pullover', 'Meridian Wool Coat', 'Alpine Down Vest', 'Coastal Rain Parka', 'Trail Shell Jacket', 'Ridge Insulated Parka', 'Birch Knit Cardigan', 'Summit Anorak', 'Cedar Flannel Shirt', 'Dune Linen Overshirt', 'Slate Merino Polo', 'Ember Puffer Vest', 'Fjord Waterproof Shell', 'Willow Cable Sweater', 'Granite Utility Jacket', 'Maple Chore Coat', 'Opal Rib Beanie Set', 'Quartz Softshell', 'Rowan Corduroy Jacket'];
 const COLORS = ['Navy', 'Black', 'Olive', 'Charcoal', 'Sand', 'Rust', 'Stone', 'Forest'];
-const MDS = [['Dec 6', 4], ['Dec 18', 16], ['Dec 20', 18], ['Dec 28', 26], ['Dec 31', 29]];
+const MDS = [[dl(4), 4], [dl(16), 16], [dl(18), 18], [dl(26), 26], [dl(29), 29]];
 
 const BK = [
   { id: 1, kind: 'store', name: 'Store · Already in Excess', type: 'Existing', cls: 'Already Excess', pill: 'p-red', units: 890, exp: 284, net: 102, cost: 23, next: 'Open the 10 stores to review style-colors and approve the replenishment, transfer or markdown interventions.',
@@ -173,7 +176,7 @@ function BucketsView({ pick, focus, all }) {
     <div className="xview">
       <div className="xgrid">
         {list.map((b, i) => {
-          const dates = b.locs.flatMap((l) => l.rows.map((r) => r.md)), early = ['Dec 6', 'Dec 18', 'Dec 20', 'Dec 28', 'Dec 31'].find((d) => dates.includes(d));
+          const dates = b.locs.flatMap((l) => l.rows.map((r) => r.md)), early = MDS.map((m) => m[0]).find((d) => dates.includes(d));
           return (
             <motion.div key={b.id} className="xb" initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, ease: EASE, delay: 0.08 * i }}>
               <div className="xb-h"><div><b>{b.name}</b><small>{b.type} excess · earliest markdown {early}</small></div><Pill c={b.pill}>{b.cls}</Pill></div>
@@ -292,7 +295,7 @@ function Sheet({ r, ap, ovr, setOvr, close, approveIS, sendMS }) {
             <section className="xs-sec ms">
               <div className="xs-t"><Pill c="p-tea">MarkSmart</Pill><b>Markdown handoff</b><span>{SK(msNet)}</span></div>
               <div className="xs-kv">
-                <span>Markdown date</span><b>{r.md} → {r.md === 'Dec 6' ? 'Dec 20' : r.md === 'Dec 18' ? 'Jan 1' : r.md === 'Dec 20' ? 'Jan 3' : r.md === 'Dec 28' ? 'Jan 11' : 'Jan 14'} (+2 weeks)</b>
+                <span>Markdown date</span><b>{r.md} → {NDATE[r.md]} (+2 weeks)</b>
                 <span>Discount depth</span><b>25% → 15%</b>
                 <span>Projected sell-through</span><b>64% → {stOf(r, { is: false, ms: true })}%</b>
                 <span>Incremental full-price margin</span><b>{SK(msNet + holdMS)}</b>
@@ -313,7 +316,7 @@ function Sheet({ r, ap, ovr, setOvr, close, approveIS, sendMS }) {
 
 /* ------------------------------------------------------------------ outcome + MarkSmart */
 const alertRows = (ap) => ROWS.filter((r) => needsAlert(r, ap[r.id]));
-const NDATE = { 'Dec 6': 'Dec 20', 'Dec 18': 'Jan 1', 'Dec 20': 'Jan 3', 'Dec 28': 'Jan 11', 'Dec 31': 'Jan 14' };
+const NDATE = Object.fromEntries([[4, 18], [16, 30], [18, 32], [26, 40], [29, 43]].map(([a, b]) => [dl(a), dl(b)]));
 const DR = { delay: 'Delayed and depth reduced to 15%', cancel: 'Markdown cancelled', keep: 'Original markdown kept' };
 
 const REC_LABEL = { cancel: 'Cancel the markdown', delay: 'Delay and reduce depth to 15%', keep: 'Keep the original markdown' };

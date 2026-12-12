@@ -32,7 +32,7 @@ const pairBuild = (kind) => (ctx) => {
     ['Sell-through', pct(a.m.st), pct(b.m.st), sgn(a.m.st - b.m.st) + ' pts'],
     ...(kind === 'ms'
       ? [['Style-colors changed', String(a.m.n), String(b.m.n), sgn(a.m.n - b.m.n, String)], ['Excess to re-check', String(a.m.excess), String(b.m.excess), sgn(a.m.excess - b.m.excess, String)]]
-      : [['New stores', String(a.m.newStores), String(b.m.newStores), sgn(a.m.newStores - b.m.newStores, String)], ['Forecast risk', a.risk[0], b.risk[0], '']]),
+      : [['Expansion stores', String(a.m.newStores), String(b.m.newStores), sgn(a.m.newStores - b.m.newStores, String)], ['Forecast risk', a.risk[0], b.risk[0], '']]),
   ];
   return {
     head: `Scenario ${a.id} adds ${SK(a.m.net - b.m.net)} over Scenario ${b.id}.`,
@@ -44,67 +44,157 @@ const pairBuild = (kind) => (ctx) => {
 const pairEntry = (kind) => ({ id: 'pair', q: (ctx) => { const [a, b] = sorted(ctx.compared.map((id) => ctx.scenarios.find((s) => s.id === id))); return kind === 'ms' ? `What does Scenario ${a.id} give me over Scenario ${b.id} in margin and sell-through, and how much more excess stock does it leave to re-check?` : `What do I get from Scenario ${a.id} over Scenario ${b.id} in margin and sell-through, and what extra forecast risk comes with it?`; }, show: (ctx) => ctx.compared && ctx.compared.length > 1, build: pairBuild(kind) });
 
 /* ------------------------------------------------------------------ Iris */
-export function irisQA({ A, full, tr, aaExt, scenarios, rec, top, timeline, gate, exItems, xt, base, down, capacity, rowsInfo }) {
+export function irisQA({ expo, bf, cnt, allocRows, consCount, transfer, dxTarget, blocked, chainStores, dateRange, A, full, tr, aaExt, scenarios, rec, top, timeline, gate, exItems, xt, base, down, capacity, rowsInfo }) {
   const second = sorted(scenarios)[1];
   const other = rec.id === top.id ? (second || rec) : top;
   const keep = Math.round((rec.m.net / top.m.net) * 100);
   const entries = [
     pairEntry('iris'),
-    { id: 'rule', q: () => { const a = rowsInfo.rows.find((r) => r.lever === 's2s'), b = rowsInfo.rows.find((r) => r.lever === 'cons'); return `How do you decide between store-to-store and an MD-aware plan for each style-color, for example ${a.name} against ${b.name}?`; }, keys: /decide|rule|store-to-store|constraint|min\b|wos|why.*(transfer|store-to)/,
+    { id: 'rule', q: () => { const a = rowsInfo.rows.find((r) => r.lever === 's2s'), b = rowsInfo.rows.find((r) => r.lever === 'cons'); return `How does Iris decide which levers a style-color gets, for example ${a.name} against ${b.name}?`; }, keys: /decide|rule|which lever|constraint|min\b|wos|why.*(transfer|store-to)/,
       build: () => {
-        const s2s = rowsInfo.rows.filter((r) => r.lever === 's2s'), cons = rowsInfo.rows.filter((r) => r.lever === 'cons');
+        const s2s = rowsInfo.rows.filter((r) => r.lever === 's2s'), cons = rowsInfo.rows.filter((r) => r.lever === 'cons'), sec = rowsInfo.rows.filter((r) => r.roles.aa === 'secondary');
         return {
-          head: `Weeks of supply against weeks left decides it: ${s2s.length} style-colors get store-to-store, ${cons.length} get an MD-aware plan.`,
-          table: { head: ['On-hand WOS today', 'Primary lever', 'Style-colors'], rows: [
-            ['Above the weeks left to markdown', 'Store-to-store: stock already outlasts the date', `${s2s.length}: ${s2s.map((r) => r.name.split(' ')[0]).join(', ')}`],
-            ['Below the weeks left to markdown', 'MD-aware plan: lower Min on Low-ROS stores, raise WOS on High-ROS stores', `${cons.length}: ${cons.map((r) => r.name.split(' ')[0]).join(', ')}`],
+          head: `Weeks of stock against weeks left sets the primary lever: ${cons.length} style-colors lead with an allocation change, ${s2s.length} lead with store-to-store transfers.`,
+          table: { head: ['Weeks of stock today', 'Primary lever', 'Style-colors'], rows: [
+            ['Below the weeks left to markdown', 'Allocation change: lower minimum stock at slow-selling stores, raise weeks of supply at fast-selling stores', `${cons.length}: ${cons.map((r) => r.name.split(' ')[0]).join(', ')}`],
+            ['Above the weeks left to markdown', 'Store-to-store transfers: move stock out of slow stores', `${s2s.length}: ${s2s.map((r) => r.name.split(' ')[0]).join(', ')}`],
           ] },
-          points: [`Stores selling below ${rowsInfo.rosThreshold} unit a week are Low-ROS, above it High-ROS.`, 'If stock already outlasts the date, allocation cannot fix it, so stock moves from slow stores to fast ones.', 'If stock runs out first, allocation keeps triggering, so Min and WOS are set to stop it feeding slow stores.', 'Store extension and the date extension are add-ons, only where a style qualifies.'],
+          points: [`Stores selling below ${rowsInfo.rosThreshold} unit a week are slow-selling, above it fast-selling.`, `Then every lever is checked on its own. Allocation is added as a secondary lever where the DC holds stock for needy stores (${sec.map((r) => r.name.split(' ')[0]).join(', ')}).`, 'Store expansion and the date extension are additional levers, used only where a style-color qualifies.', 'A style-color can therefore carry one lever or several. The table shows who gets what.'],
           follow: ['why'],
         };
       } },
-    { id: 'why', q: rec.id === top.id ? `Why do you recommend Scenario ${rec.id}, and how does it compare with the next best option on margin and risk?` : `Scenario ${rec.id} keeps ${keep}% of the benefit. Why do you recommend it over Scenario ${top.id}, and what exactly would I give up?`, keys: /why|recommend|suggest|best|which/,
+    { id: 'benefits', q: 'How is each benefit calculated: margin recovery, markdown avoided, extra sales and the date extension?', keys: /benefit|calculat|margin recover|how much|worth|upside|markdown avoid|extra sales/,
+      build: () => {
+        const e = bf.econ, b = bf.by, kk = (x) => SK(x);
+        return {
+          head: `Every dollar comes from one of two places: stock that now sells at full price instead of being marked down (${kk(bf.total.markdown)}), or sales that were being lost and now happen (${kk(bf.total.sales)}).`,
+          table: { head: ['Lever', 'How it creates value', 'Markdown avoided', 'Extra sales'], rows: [
+            ['Allocation change', 'Lower minimum stock keeps units out of slow stores. Higher weeks-of-supply targets keep fast stores in stock', kk(b.aa.markdown), kk(b.aa.sales)],
+            ['Store-to-store transfers', `Stock moves from slow to fast stores after a $${e.transfer ? e.transfer.toFixed(2) : '1.50'} a unit transfer cost`, kk(b.s2s.markdown), kk(b.s2s.sales)],
+            ['Store expansion', 'Eligible new stores sell similar items at full price', '–', kk(b.ext.sales)],
+            ['Date extension', 'The discount starts later, so stock that is still selling keeps selling at full price', kk(b.md.markdown), '–'],
+          ] },
+          points: [`Margin recovery on a unit that would have been marked down: $${e.full.toFixed(1)} full-price margin less $${e.markdown.toFixed(1)} markdown margin, so $${e.gap.toFixed(1)} a unit.`, `Extra sales: a unit that would not have sold at all earns the full $${e.full.toFixed(1)} margin.`, 'Lower minimum stock and higher weeks-of-supply targets change where the DC sends stock. Slow-selling stores stop being topped up and fast-selling stores stay in stock, so more of the stock sells at full price.', 'The date extension is an estimate: it assumes the extension length in the current markdown strategy, and MarkSmart confirms the real figure.'],
+          follow: ['approval'],
+        };
+      } },
+    { id: 'approval', q: 'Which actions need MarkSmart approval, and why?', keys: /approv|marksmart|owner|pricing|permission/,
       build: () => ({
-        head: rec.id === top.id ? `Scenario ${rec.id} has the highest benefit.` : `Scenario ${rec.id} keeps ${keep}% of the benefit at lower risk.`,
-        table: { head: ['', `Scenario ${rec.id}`, `Scenario ${other.id}`, 'Gap'], rows: [
-          ['Net benefit', SK(rec.m.net), SK(other.m.net), sgn(other.m.net - rec.m.net, (x) => '$' + m1(x) + 'K')],
-          ['Sell-through', pct(rec.m.st), pct(other.m.st), sgn(other.m.st - rec.m.st) + ' pts'],
-          ['New stores', String(rec.m.newStores), String(other.m.newStores), sgn(other.m.newStores - rec.m.newStores, String)],
-          ['Forecast risk', rec.risk[0], other.risk[0], ''],
+        head: 'Only the markdown date extension needs MarkSmart approval. The other three levers run in InventorySmart as soon as you approve.',
+        table: { head: ['Lever', 'Where it runs', 'Needs approval?', 'Why'], rows: [
+          ['Allocation change', 'InventorySmart', 'No', 'It only changes how stock is sent to stores'],
+          ['Store-to-store transfers', 'InventorySmart', 'No', 'It moves stock between stores. Delivery takes about 5 days'],
+          ['Store expansion', 'InventorySmart', 'No', 'It only adds stores to the allocation'],
+          ['Date extension', 'MarkSmart', 'Yes', 'It changes when the discount starts, which is a pricing decision'],
         ] },
-        points: rec.id === top.id
-          ? ['Every action passes its check.', 'New stores carry medium forecast confidence.']
-          : [`Scenario ${other.id} adds ${SK(other.m.net - rec.m.net)} but depends on ${aaExt.stores} new stores with medium forecast confidence.`, 'Both scenarios run the same plans and transfers.'],
-        follow: ['newstores', 'nothing'],
+        points: ["After you approve, Iris sends MarkSmart an alert for the flagged style-colors. MarkSmart's optimizer checks margin, calendar and store capacity and proposes the length.", 'The markdown owner then approves, adjusts or declines it. Nothing about markdown dates changes before that.'],
+        follow: ['dateext'],
       }) },
-    { id: 'excess', q: 'Which style-colors can still end up in excess at their markdown date, and why extend those dates instead of discounting?', keys: /excess|extend|extension of|markdown date|delay|postpone/,
+    { id: 'levers', q: 'What are the four levers Iris uses, and why is each one recommended?', keys: /lever|four|options|what are the|how does iris/,
       build: () => ({
-        head: `${xt.n} style-colors can still have ${fmtN(xt.risk)} units unsold at markdown. A later date puts about ${fmtN(xt.extra)} of them on sale at full price.`,
-        table: { head: ['Style-color', 'Markdown date', 'Unsold', 'Extra full-price'], rows: exItems.map((r) => [r.name, `${r.md} → ${r.nd}`, fmtN(r.risk), `+${r.extra} units`]) },
-        points: [`They qualify because forecast confidence is High and sell-through is still climbing toward the date.`, `${fmtN(xt.dc)} units held at the DC are released to stores once the date moves.`, `Worth ${SK(xt.val)} at full-price margin instead of markdown margin. It is part of the ${SK(full.net)} net benefit. MarkSmart checks season-end and calendar limits, and the pricing owner approves.`],
+        head: 'Iris has four levers. Each one fixes a different reason full-price stock is at risk.',
+        table: { head: ['Lever', 'What it does', 'Why Iris recommends it', 'Worth'], rows: [
+          ['Markdown-aware allocation plan', 'Lowers minimum stock at slow-selling stores and raises weeks-of-supply targets at fast-selling stores', 'Stock runs out before the markdown, so allocation keeps feeding slow stores', `${SK(A.aa.val)} · ${cnt.aa} style-colors`],
+          ['Store-to-store transfers', 'Moves units from slow stores to fast stores', 'The style-color already holds more stock than time left to sell it', `${SK(A.s2s.val)} · ${cnt.s2s} style-colors`],
+          ['Store expansion', 'Adds eligible stores that do not stock the style-color yet', 'Similar stores sell it well, so more stores can sell at full price', `${SK(A.ext.val)} · ${cnt.ext} style-colors`],
+          ['Markdown date extension', 'Flags style-colors where a later markdown date may pay off. MarkSmart decides whether, and by how much', `Still selling up but below the ${dxTarget}% sell-through target, with stock left to sell`, `${SK(A.md.val)} indicative · ${cnt.md} style-colors`],
+        ] },
+        points: ['The levers are decided separately for each style-color. A style-color can get several: a primary lever from its weeks of stock against weeks left, a secondary core lever where it also pays, and add-ons.', 'Store expansion and the date extension are add-ons, used only where a style-color qualifies.', `Iris flags ${xt.n} style-colors for a date extension but never sets the number of days. MarkSmart's markdown optimizer sizes it.`],
+        follow: ['dateext'],
+      }) },
+    { id: 'dateext', q: 'What is a markdown date extension, why is it flagged, and who decides the length?', keys: /date extension|extend|extension|postpone|later date|clearance|delay|mdo|how long|how many days|why .*flag/,
+      build: () => ({
+        head: `Iris flags ${xt.n} style-colors where a later markdown date may pay off. It does not pick the date: MarkSmart's markdown optimizer decides whether, and by how much.`,
+        table: { head: ['Style-color', 'Projected sell-through', 'Gap to target', 'Trend', 'Unsold at markdown', 'Held at DC'], rows: exItems.map((r) => [r.name, `${r.st}%`, `${(dxTarget - r.st).toFixed(1)} pts`, `+${r.rate.toFixed(2)} pts a day`, fmtN(r.risk), fmtN(r.dc)]) },
+        points: [`Why it is flagged: forecast confidence is High, sell-through is still climbing, the style-color is below the ${dxTarget}% sell-through target at its markdown date, stock is still unsold then, and stock is left to keep selling.`, 'Independent of transfers: a style-color is flagged on its own sell-through, stock and confidence. Moving stock between stores never makes an extension automatic.', 'What MarkSmart decides with its markdown optimizer: whether the date can move, how many whole weeks, the sell-through reached, margin and inventory liquidation, and whether store capacity and calendar limits allow it.', `Indicative upside if the markdown optimizer confirms: about ${fmtN(xt.extra)} more units at full price, worth ${SK(xt.val)}.`, ...blocked.map((x) => `${x.name} looks similar but is not flagged: ${x.why}`)],
+        follow: ['excess'],
+      }) },
+    { id: 'scope', q: `Does this cover the whole chain, and why are only some stores changed?`, keys: /chain|whole|all stores|coverage|scope|how many stores|only some/,
+      build: () => {
+        const lo = Math.min(...rowsInfo.rows.map((r) => r.carry)), hi = Math.max(...rowsInfo.rows.map((r) => r.carry));
+        return {
+          head: `Yes. All ${chainStores} stores in the chain are in scope, and each style-color is assessed at every store that carries it.`,
+          table: { head: ['Style-color', 'Stores carrying it', 'Slow-selling', 'Fast-selling'], rows: rowsInfo.rows.map((r) => [r.name, `${r.carry} of ${chainStores}`, String(r.ros.low.stores), String(r.ros.high.stores)]) },
+          points: [`Nothing is sampled: each style-color is carried by ${lo} to ${hi} of the ${chainStores} stores, and every one of those stores is classed slow-selling or fast-selling by its weekly rate of sale.`, 'The markdown-aware allocation plan changes minimum stock and weeks-of-supply settings at all of those stores.', 'Transfers and store expansion touch only the stores where moving or adding stock pays off, so "stores impacted" is lower than the chain.', 'Distribution centres supply the stock but are not a decision metric, so their count is not shown.'],
+          follow: ['levers'],
+        };
+      } },
+    { id: 'exposure', q: 'How much stock will be left unsold when each markdown starts, and what does the plan do about it?', keys: /unsold|left at|left over|exposure|end-of-life|end of life|leftover|how much stock/,
+      build: () => ({
+        head: `If nothing is done, about ${fmtN(expo.before)} units are still unsold when the markdowns start. The full plan cuts that to ${fmtN(expo.after)}, avoiding ${fmtN(expo.avoided)} units.`,
+        table: { head: ['Markdown date', 'Style-colors', 'Unsold, no action', 'Unsold after the full plan'], rows: expo.groups.map((g) => [`${g.md} · in ${g.days} days`, String(g.rows.length), fmtN(g.before), fmtN(g.after)]) },
+        points: ['The same style-color view covers stock that is running short and stock that will outlast its markdown date, so there is one plan, not two.', `${fmtN(expo.dc)} units are held at the DCs. Allocation releases them to needy stores by demand where stores are short.`, 'Stock already sitting in slow-selling stores is moved by transfers. A later markdown date, if MarkSmart confirms it, gives what is left more time to sell at full price.'],
+        follow: ['levers'],
+      }) },
+    { id: 'excess', q: 'Which style-colors can still end up in excess at their markdown date, and why consider a later date instead of discounting?', keys: /excess|unsold|discount|depth/,
+      build: () => ({
+        head: `${xt.n} style-colors can still have ${fmtN(xt.risk)} units unsold at markdown. A later date may let some of them sell at full price, if MarkSmart confirms it.`,
+        table: { head: ['Style-color', 'Projected sell-through', 'Unsold at markdown', 'Held at DC'], rows: exItems.map((r) => [r.name, `${r.st}% vs ${dxTarget}% target`, fmtN(r.risk), fmtN(r.dc)]) },
+        points: ['A later date is preferred to a deeper discount only where sell-through is still climbing and the style-color is below its target.', `Indicative upside: about ${fmtN(xt.extra)} more units at full-price margin instead of markdown margin, worth ${SK(xt.val)}. It is part of the ${SK(full.net)} net benefit but is not committed until MarkSmart evaluates it.`, 'MarkSmart checks season-end and calendar limits, store capacity and price floors, and the pricing owner approves.'],
         follow: ['why'],
       }) },
     { id: 'newstores', q: `How reliable is the ${SK(A.ext.val)} from the ${aaExt.stores} new stores, given they have no sales history, and what happens if they underperform?`, keys: /new store|exten|eligib/,
       build: () => ({
-        head: `Store extension adds ${SK(A.ext.val)} across ${aaExt.stores} new stores, at medium confidence.`,
+        head: `Store expansion adds ${SK(A.ext.val)} across ${aaExt.stores} new stores, at medium confidence.`,
         table: { rows: [['New stores', String(aaExt.stores)], ['Style-colors', '5'], ['Net benefit as planned', SK(A.ext.val)], [`If they sell ${Math.round(down * 100)}% below forecast`, SK(A.ext.val * (1 - down))], ['Share of the full benefit', Math.round((A.ext.val / full.net) * 100) + '%']] },
         points: ['New stores have no sales history, so demand is estimated from similar stores.', `If they sell ${Math.round(down * 100)}% below forecast, the benefit drops by about ${SK(A.ext.val * down)}.`, 'Skipping them leaves the plans and transfers unchanged.'],
         follow: ['why', 'capacity'],
       }) },
     { id: 'capacity', q: 'Which plans overflow store capacity, by how many units, and where does the extra stock go?', keys: /alpine|atlas|capacity|flag|overflow/,
       build: () => ({
-        head: 'Two plans overflow a store. Both are redirected and still pass the profit gate.',
+        head: 'Two plans overflow a store. Both are redirected and still pass the profit check.',
         table: { head: ['Style-color', 'Overflow', 'Redirected to'], rows: capacity.map((c) => [c.title, `${c.units} units · Store ${c.store}`, `Store ${c.to}`]) },
-        points: ['Redirects apply only when the MD-aware plans run.'],
+        points: ['Redirects apply only when the Markdown-aware plans run.'],
         follow: ['transfers'],
       }) },
-    { id: 'transfers', q: `Do all ${tr.transfers} transfers pass the profit test, and how much margin does each unit gain after transfer cost?`, keys: /transfer|s2s|profit/,
+    { id: 'whytransfer', q: 'If the DC has stock, why move stock between stores instead of allocating from the DC?', keys: /dc|distribution|instead|allocat.*from|why .*transfer|between stores/,
+      build: () => {
+        const rs = transfer.rows;
+        return {
+          head: 'Because these style-colors already hold more stock than time left to sell it. Allocation is applied too where the DC has stock, but it cannot move stock out of slow stores.',
+          table: { head: ['Style-color', 'Stock vs time left', 'Held at DC', 'Why transfer'], rows: rs.map((r) => [r.name, `${r.wos.toFixed(1)} vs ${r.wl.toFixed(1)} wks`, r.dc ? `${r.dc} units` : 'none', r.dc ? 'Allocation also applied, but cannot clear slow-store excess' : 'No DC stock to allocate']) },
+          points: [`A DC allocation costs about $${transfer.dcCost.toFixed(2)} a unit but leaves the excess at slow stores to be marked down. A transfer costs about $${transfer.cost.toFixed(2)} a unit and sells that excess at full price.`, 'Plain shortages at a fast store are served from the DC through the markdown-aware allocation plan, not by transfers.', 'Transfers are recommended only where stock outlasts the markdown date or is stranded at a slow store.', `A transfer takes about ${transfer.lead} days to pick, ship and receive, so it is not a quick change.`],
+          follow: ['transfers'],
+        };
+      } },
+    { id: 'noalloc', q: 'Some stores are short of stock. Why not allocate more to them based on demand instead of moving stock between stores?', keys: /demand|needy|short|allocat|why not allocate|engine/,
       build: () => ({
-        head: `All ${tr.transfers} transfers pass the profit gate, gaining +$${(gate.a[1] - gate.b[1]).toFixed(1)} per unit.`,
-        table: { rows: [['Transfers', String(tr.transfers)], ['Units moved', fmtN(tr.units)], ['Margin after transfer cost', `$${gate.a[1].toFixed(1)} per unit`], ['Source markdown margin', `$${gate.b[1].toFixed(1)} per unit`], ['Net benefit', SK(tr.net)]] },
-        points: ['A transfer runs only if its margin after transfer cost beats the source store markdown margin.'],
-        follow: ['why'],
+        head: 'Allocation is applied wherever the DC has stock to send. It cannot move stock out of slow stores, so transfers do that.',
+        table: { head: ['Style-color', 'Needy stores', 'Units wanted', 'DC stock', 'Allocation can serve', 'Verdict'], rows: allocRows.map((r) => [r.name, String(r.needy), String(r.needUnits), r.dc ? `${r.dc} units` : 'none', r.dc ? `${r.cover} (${r.coverPct}%)` : '0', r.pill]) },
+        points: ['Minimum stock and weeks-of-supply settings only steer new stock from the DC. They cannot pull stock out of slow stores, so they do nothing about stock already sitting there.', 'Where the DC holds stock (Harbor, Ridge), Iris applies an allocation change as a secondary lever alongside the transfers. It releases the DC units to the needy stores by demand, up to what the DC holds, and the transfers handle the excess it cannot reach.', 'Where the DC is empty (Cedar, Dune), the allocation engine has nothing to send, so only stock already in other stores can reach the needy stores.', `The ${consCount} style-colors whose stock runs out before the date have allocation as their primary lever.`],
+        follow: ['transfers'],
       }) },
+    { id: 'whytransfer', q: 'If the DC has stock, why move stock between stores instead of allocating from the DC?', keys: /dc|distribution|instead|allocat.*from|why .*transfer|between stores/,
+      build: () => {
+        const rs = transfer.rows;
+        return {
+          head: 'Because these style-colors already hold more stock than time left to sell it. Allocating more from the DC would add to the excess instead of removing it.',
+          table: { head: ['Style-color', 'Stock vs time left', 'Held at DC', 'Why transfer'], rows: rs.map((r) => [r.name, `${r.wos.toFixed(1)} vs ${r.wl.toFixed(1)} wks`, r.dc ? `${r.dc} units` : 'none', r.dc ? 'DC stock would add to the excess' : 'No DC stock to allocate']) },
+          points: [`A DC allocation costs about $${transfer.dcCost.toFixed(2)} a unit but leaves the excess at slow stores to be marked down. A transfer costs about $${transfer.cost.toFixed(2)} a unit and sells that excess at full price.`, 'Plain shortages at a fast store are served from the DC through the markdown-aware allocation plan, not by transfers.', 'Transfers are recommended only where stock outlasts the markdown date or is stranded at a slow store.', `A transfer takes about ${transfer.lead} days to pick, ship and receive, so it is not a quick change.`],
+          follow: ['transfers'],
+        };
+      } },
+    { id: 'noalloc', q: 'Some stores are short of stock. Why not allocate more to them based on demand instead of moving stock between stores?', keys: /demand|needy|short|allocat|why not allocate|engine/,
+      build: () => ({
+        head: 'Because allocation only sends DC stock, and for these style-colors it is either empty or too small to fix the imbalance.',
+        table: { head: ['Style-color', 'Needy stores', 'Units wanted', 'DC stock', 'Allocation can serve', 'Verdict'], rows: allocRows.map((r) => [r.name, String(r.needy), String(r.needUnits), r.dc ? `${r.dc} units` : 'none', r.dc ? `${r.cover} (${r.coverPct}%)` : '0', r.pill]) },
+        points: ['Minimum stock and weeks-of-supply settings only steer new stock from the DC. They cannot pull stock out of slow stores, so they do nothing about stock already sitting there.', 'Where stock outlasts the markdown date, demand-based allocation was evaluated. It helps only up to the DC units available and leaves the excess at slow stores untouched, so transfers do that job.', 'Where the DC is empty, the allocation engine has nothing to send, so only stock already in other stores can reach the needy stores.', 'Where the DC holds stock, those units are held for the markdown date extension. If the extension is not taken, Iris releases them to the needy stores by demand instead.', `The ${consCount} style-colors whose stock runs out before the date do get an allocation change.`],
+        follow: ['transfers'],
+      }) },
+    { id: 'transfers', q: `What is each transfer for, what does it cost, and does it still beat leaving the stock to be marked down?`, keys: /transfer|s2s|profit|cost|stranded|quick/,
+      build: () => {
+        const mv = transfer.rows.flatMap((r) => r.moves), cnt = (k) => mv.filter((x) => x.purpose === k).length;
+        return {
+          head: `All ${tr.transfers} transfers still beat markdown after a $${transfer.cost.toFixed(2)} a unit transfer cost, gaining +$${(gate.a[1] - gate.b[1]).toFixed(1)} a unit.`,
+          table: { head: ['Purpose of the transfer', 'Transfers', 'What it means'], rows: [
+            ['Avoid markdown', String(cnt('markdown')), 'The source store holds more than it can sell before the markdown date'],
+            ['Free stranded stock', String(cnt('stranded')), `The source sells under ${0.5} a week and there is no DC stock, so only a transfer can clear it`],
+            ['Fulfil demand', String(cnt('demand')), 'A needy store the DC cannot serve. None here: shortages are served from the DC'],
+          ] },
+          points: [`Margin after transfer cost is $${gate.a[1].toFixed(1)} a unit against $${gate.b[1].toFixed(1)} if the unit is marked down at the source.`, `${fmtN(tr.units)} units cost about $${((tr.units * transfer.cost) / 1000).toFixed(2)}K to move, already netted out of ${SK(tr.net)}.`, `Transfers take about ${transfer.lead} days, so they are slower than changing minimum stock and weeks-of-supply settings.`],
+          follow: ['why'],
+        };
+      } },
     { id: 'nothing', q: `If I take no action, how much margin do I lose, and how many style-colors hit markdown on each date?`, keys: /nothing|wait|ignore/,
       build: () => ({
         head: `Sell-through stays near ${base}% when the first markdown lands.`,
@@ -126,8 +216,8 @@ export function irisQA({ A, full, tr, aaExt, scenarios, rec, top, timeline, gate
       }) },
   ];
   return makeQA({ entries, stages: {
-    ready: ['rule', 'why', 'excess', 'nothing', 'newstores', 'capacity', 'transfers'],
-    compare: ['pair', 'why', 'rule', 'excess', 'newstores', 'capacity', 'transfers'],
+    ready: ['exposure', 'levers', 'benefits', 'approval', 'dateext', 'whytransfer', 'noalloc', 'scope', 'rule', 'why', 'excess', 'nothing', 'newstores', 'capacity', 'transfers'],
+    compare: ['pair', 'why', 'exposure', 'levers', 'benefits', 'approval', 'dateext', 'whytransfer', 'noalloc', 'scope', 'rule', 'excess', 'newstores', 'capacity', 'transfers'],
     confirm: ['excess', 'after', 'capacity', 'newstores', 'transfers'],
     done: ['next', 'after'],
     exec: [],
@@ -169,7 +259,7 @@ export function msQA({ A, ap, grp, scenarios, rec, top, typeMode }) {
       }) },
     { id: 'depth', q: 'Why not cut depth on every style-color, and what does a shallower discount cost me in excess stock?', keys: /depth|everything|everywhere|discount/, show: () => typeMode && !!A.delay && !!A.depth,
       build: () => ({
-        head: 'Delays lift sell-through more than depth cuts.',
+        head: 'Date extensions lift sell-through more than depth cuts.',
         table: { head: ['Action', 'Style-colors', 'Avg lift', 'Margin'], rows: Object.values(A).map((a) => [a.label, String(a.plans.length), `+${a.lift.toFixed(1)} pts`, SK(a.val)]) },
         points: ['A shallower discount can leave excess stock, so depth cuts are only proposed where the style-color still sells.'],
         follow: ['excess'],

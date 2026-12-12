@@ -1,3 +1,4 @@
+import { daysFrom } from '../demoData.js';
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useApp } from '../store.jsx';
@@ -39,12 +40,12 @@ function MsLoader() {
 
 /* MarkSmart home: the alert arrives below the greeting, the same way it does on the InventorySmart home */
 function MsHome() {
-  const { S, setAgent } = useApp();
-  const A = { msOpenChat: () => setAgent('ms') };
+  const { S, setAgent, setAgentAuto } = useApp();
+  const A = { msOpenChat: () => setAgent('ms'), msRunMdo: () => { setAgentAuto(true); setAgent('ms'); } };
   const { ap, base, upd } = useStats();
   const req = S.mdReq || null, reqOnly = !!req && !(S.ids && S.ids.length);
   const chg = ap.filter((p) => p.dec !== 'keep'), netChg = chg.reduce((x, p) => x + p.net, 0);
-  const first = ap.map((p) => p.md).sort((x, y) => parseInt(x, 10) - parseInt(y, 10))[0];
+  const first = ap.map((p) => p.md).sort((x, y) => daysFrom(x) - daysFrom(y))[0];
   return (
     <div className="mshome">
       <div className="home">
@@ -58,13 +59,14 @@ function MsHome() {
           <div className="cards" style={{ gridTemplateColumns: 'minmax(300px,420px)', alignItems: 'start' }}>
             <div className="as-wrap">
               <AlertShell cls="ms" num="01" tag="Strategy Review" tagIcon={P.tag} status={`New alert · first markdown ${first}`} statusCls="blue"
-                title={reqOnly ? 'Markdown date requests from Iris' : 'Updated sell-through from InventorySmart'} sub={`${chg.length} proposal${chg.length === 1 ? '' : 's'} ready for your review.`}
-                lead={reqOnly ? `Iris asks to push <b>${ap.length} markdown dates</b> later where stock can still sell at full price. Sell-through reaches <b>${upd.toFixed(1)}%</b> if all are approved.` : `<b>${ap.length} style-colors</b> finalized in InventorySmart lifted average sell-through to <b>${upd.toFixed(1)}%</b>.${req ? ` <b>${req.ids.length}</b> of the proposals are date extension requests from Iris.` : ''}`}
-                metrics={[['Avg sell-through', `${base.toFixed(1)}% → ${upd.toFixed(1)}%`, 'good'], ['Margin protected', `+$${netChg > 0 && netChg < 1 ? netChg.toFixed(2) : netChg.toFixed(1)}K`], ['Proposals', String(chg.length)], ...(req ? [['From Iris', `${req.ids.length} date requests`]] : [])]}
+                title={reqOnly ? 'Markdown date extension flagged by Iris' : 'Updated sell-through from InventorySmart'} sub={`${chg.length} proposal${chg.length === 1 ? '' : 's'} ready for your review.`}
+                lead={reqOnly ? `Iris flagged <b>${ap.length} style-colors</b> where a later markdown date may pay off. Iris does not set the date. Run the markdown optimizer to see whether each date can move, by how much, and at what margin.` : `<b>${ap.length} style-colors</b> finalized in InventorySmart lifted average sell-through to <b>${upd.toFixed(1)}%</b>.${req ? ` <b>${req.ids.length}</b> of the proposals are markdown date extensions flagged by Iris. The markdown optimizer decides whether each can move and by how much.` : ''}`}
+                metrics={[['Avg sell-through', `${base.toFixed(1)}% → ${upd.toFixed(1)}%`, 'good'], ['Margin protected', `+$${netChg > 0 && netChg < 1 ? netChg.toFixed(2) : netChg.toFixed(1)}K`], ['Proposals', String(chg.length)], ...(req ? [['Extension to evaluate', `${req.ids.length} style-colors · optimizer`]] : [])]}
                 callout={`<b>All ${ap.length} style-colors</b> pass your strategy rules${ap.filter((p) => p.dec === 'keep').length ? `. ${ap.filter((p) => p.dec === 'keep').map((p) => p.n1).join(', ')} keep${ap.filter((p) => p.dec === 'keep').length === 1 ? 's' : ''} strategy v3, so ${ap.filter((p) => p.dec === 'keep').length === 1 ? 'its' : 'their'} +$${ap.filter((p) => p.dec === 'keep').reduce((a, p) => a + p.net, 0).toFixed(1)}K stays with the allocation plan` : ''}`}
                 footer="MarkSmart · Prepared just now"
                 links={<span className="as-links"><button>Snooze</button><span>·</span><button>Dismiss</button></span>}
-                cta="Review & Decide" onCta={A.msOpenChat} />
+                cta="Review & Decide" onCta={A.msOpenChat}
+                extra={req ? <button className="as-sec" onClick={A.msRunMdo}>Run markdown optimizer</button> : null} />
             </div>
           </div>
         </motion.div>

@@ -22,7 +22,7 @@ function Section({ id, compact, startOpen }) {
         <AnimatePresence mode="wait" initial={false}><motion.b key={head} className="rsec-v" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.2 }}>{head}</motion.b></AnimatePresence>
       </div>
       {ext && !compact && (
-        <div className="rtoggle" role="group" aria-label="Store extension view">
+        <div className="rtoggle" role="group" aria-label="Store expansion view">
           {[['with', 'With the 6 new stores'], ['without', 'Existing stores only']].map(([v, l]) => (
             <button key={v} className={variant === v ? 'on' : ''} aria-pressed={variant === v} onClick={() => setVariant(v)}>
               {variant === v && <motion.span layoutId={`rt-${id}`} className="rt-bg" transition={{ type: 'spring', stiffness: 460, damping: 36 }} />}<span>{l}</span>
